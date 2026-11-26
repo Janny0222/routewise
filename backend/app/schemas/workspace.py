@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 from app.permissions import Role
-from app.schemas.common import ORMModel
+from app.schemas.common import NormalizedEmail, ORMModel
 
 
 def _valid_timezone(value: str) -> str:
@@ -65,3 +65,28 @@ class WorkspaceSettingsUpdate(BaseModel):
     maint_cost_per_km: Money | None = None
     solver_time_limit_s: Annotated[int, Field(ge=1, le=60)] | None = None
     allow_drops_default: bool | None = None
+
+
+class MemberOut(BaseModel):
+    user_id: UUID
+    email: str
+    full_name: str
+    role: Role
+    joined_at: datetime
+
+
+class MemberRoleUpdate(BaseModel):
+    role: Role
+
+
+class InvitationCreate(BaseModel):
+    email: NormalizedEmail
+    role: Role
+
+
+class InvitationOut(ORMModel):
+    id: UUID
+    email: str
+    role: Role
+    expires_at: datetime
+    created_at: datetime

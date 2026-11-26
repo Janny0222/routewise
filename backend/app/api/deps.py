@@ -13,10 +13,12 @@ from app.core.cookies import ACCESS_COOKIE
 from app.core.errors import forbidden, not_found, unauthorized
 from app.core.security import decode_access_token
 from app.db.session import get_db
-from app.models import User, Workspace, WorkspaceMember
-from app.permissions import Permission, Role, has_permission
+from app.models import User
+from app.permissions import Permission, has_permission
 from app.repositories import users as user_repo
 from app.repositories import workspaces as ws_repo
+from app.services.context import WorkspaceContext
+from app.services.mail import MailProvider
 
 
 def get_app_settings(request: Request) -> Settings:
@@ -41,17 +43,6 @@ async def get_current_user(request: Request, db: DbDep, settings: SettingsDep) -
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
-
-
-@dataclass(frozen=True)
-class WorkspaceContext:
-    workspace: Workspace
-    membership: WorkspaceMember
-    user: User
-
-    @property
-    def role(self) -> Role:
-        return self.membership.role
 
 
 async def get_workspace_context(
@@ -99,3 +90,11 @@ def get_page_params(
 
 
 PageDep = Annotated[PageParams, Depends(get_page_params)]
+
+
+def get_mail_provider(request: Request) -> MailProvider:
+    provider: MailProvider = request.app.state.mail_provider
+    return provider
+
+
+MailerDep = Annotated[MailProvider, Depends(get_mail_provider)]

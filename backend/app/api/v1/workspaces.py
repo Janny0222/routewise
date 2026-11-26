@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response, status
 
-from app.api.deps import CurrentUser, DbDep, PageDep, WorkspaceContext, WorkspaceCtx, require
+from app.api.deps import CurrentUser, DbDep, PageDep, WorkspaceCtx, require
 from app.core.errors import AppError
 from app.models import Workspace
 from app.permissions import Permission, Role
@@ -16,11 +16,12 @@ from app.schemas.workspace import (
     WorkspaceUpdate,
 )
 from app.services import workspaces as ws_service
+from app.services.context import WorkspaceContext
 
 router = APIRouter(prefix="/workspaces", tags=["workspaces"])
 
 
-def _out(workspace: Workspace, role: Role) -> WorkspaceOut:
+def workspace_out(workspace: Workspace, role: Role) -> WorkspaceOut:
     return WorkspaceOut(
         id=workspace.id,
         name=workspace.name,
@@ -36,14 +37,14 @@ def _out(workspace: Workspace, role: Role) -> WorkspaceOut:
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=WorkspaceOut)
 async def create_workspace(data: WorkspaceCreate, user: CurrentUser, db: DbDep) -> WorkspaceOut:
     workspace = await ws_service.create_workspace(db, user, data)
-    return _out(workspace, Role.OWNER)
+    return workspace_out(workspace, Role.OWNER)
 
 
 @router.get("", response_model=Page[WorkspaceOut])
 async def list_workspaces(user: CurrentUser, db: DbDep, paging: PageDep) -> Page[WorkspaceOut]:
     rows, total = await ws_repo.list_for_user(db, user.id, paging.offset, paging.page_size)
     return Page(
-        items=[_out(ws, role) for ws, role in rows],
+        items=[workspace_out(ws, role) for ws, role in rows],
         page=paging.page,
         page_size=paging.page_size,
         total=total,
@@ -52,7 +53,7 @@ async def list_workspaces(user: CurrentUser, db: DbDep, paging: PageDep) -> Page
 
 @router.get("/{workspace_id}", response_model=WorkspaceOut)
 async def get_workspace(ctx: WorkspaceCtx) -> WorkspaceOut:
-    return _out(ctx.workspace, ctx.role)
+    return workspace_out(ctx.workspace, ctx.role)
 
 
 @router.patch("/{workspace_id}", response_model=WorkspaceOut)
@@ -62,7 +63,7 @@ async def update_workspace(
     db: DbDep,
 ) -> WorkspaceOut:
     workspace = await ws_service.update_workspace(db, ctx.workspace, ctx.user, data)
-    return _out(workspace, ctx.role)
+    return workspace_out(workspace, ctx.role)
 
 
 @router.delete("/{workspace_id}", status_code=status.HTTP_204_NO_CONTENT)
