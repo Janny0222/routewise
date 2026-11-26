@@ -11,6 +11,7 @@ dependencies = [
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
     "pyjwt>=2.15.1",
+    "python-dotenv>=1.2.4",
     "sqlalchemy[asyncio]>=2.1.9",
     "structlog>=26.1.0",
     "uuid6>=2025.0.1",
@@ -49,3 +50,10 @@ asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 testpaths = ["tests"]
 addopts = "-q"
+filterwarnings = [
+    "error",
+    # Windows dev only: psycopg async needs a selector loop; replace when pytest-asyncio
+    # exposes a loop factory we can configure.
+    "ignore:'asyncio.WindowsSelectorEventLoopPolicy' is deprecated:DeprecationWarning",
+    "ignore:'asyncio.set_event_loop_policy' is deprecated:DeprecationWarning",
+]

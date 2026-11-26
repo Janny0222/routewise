@@ -17,7 +17,7 @@ class Settings(BaseSettings):
 
     env: Literal["development", "test", "production"] = "development"
 
-    database_url: str = "postgresql+psycopg://routewise:routewise@localhost:5432/routewise"
+    database_url: str = "postgresql+psycopg://routewise:routewise@localhost:55432/routewise"
     # Neon's pooled endpoint (PgBouncer, transaction mode) can't use server-side
     # prepared statements, so psycopg must not create them.
     db_disable_prepared: bool = False
