@@ -1,0 +1,50 @@
+"""Centralized, environment-driven configuration.
+
+Every tunable lives here so nothing is hardcoded in services. Values come from
+environment variables (or backend/.env), validated by Pydantic at startup: a bad
+config fails fast instead of failing on the first request.
+"""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    env: Literal["development", "test", "production"] = "development"
+
+    database_url: str = "postgresql+psycopg://routewise:routewise@localhost:5432/routewise"
+    # Neon's pooled endpoint (PgBouncer, transaction mode) can't use server-side
+    # prepared statements, so psycopg must not create them.
+    db_disable_prepared: bool = False
+    db_pool_size: int = Field(default=5, ge=1, le=20)
+
+    jwt_secret: SecretStr = Field(min_length=32)
+    access_token_ttl_min: int = Field(default=15, ge=1, le=60)
+    refresh_token_ttl_days: int = Field(default=14, ge=1, le=90)
+    password_reset_ttl_min: int = Field(default=30, ge=5, le=240)
+    invitation_ttl_days: int = Field(default=7, ge=1, le=30)
+
+    cookie_secure: bool = True
+    cors_origins: list[str] = []
+    trust_proxy: bool = False
+    frontend_url: str = "http://localhost:5173"
+
+    mail_provider: Literal["console", "memory", "disabled"] = "console"
+
+    enable_docs: bool = True
+    log_level: str = "INFO"
+    log_json: bool = False
+
+    @property
+    def is_development(self) -> bool:
+        return self.env == "development"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()  # type: ignore[call-arg]  # values come from the environment
