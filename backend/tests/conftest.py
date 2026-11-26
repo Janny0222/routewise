@@ -12,6 +12,7 @@ import os
 import sys
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic import command
@@ -133,3 +134,14 @@ async def register(
 def csrf_headers(client: AsyncClient) -> dict[str, str]:
     token = client.cookies.get("csrf_token")
     return {"X-CSRF-Token": token} if token else {}
+
+
+async def create_workspace(
+    client: AsyncClient, name: str = "MetroSwift Logistics"
+) -> dict[str, Any]:
+    response = await client.post(
+        "/api/v1/workspaces", json={"name": name}, headers=csrf_headers(client)
+    )
+    assert response.status_code == 201, response.text
+    body: dict[str, Any] = response.json()
+    return body
