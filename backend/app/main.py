@@ -12,6 +12,7 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.core.rate_limit import FixedWindowLimiter
 from app.db.session import build_engine, build_sessionmaker
+from app.services.mail import build_mail_provider
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -35,6 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if settings.enable_docs else None,
     )
     app.state.settings = settings
+    app.state.mail_provider = build_mail_provider(settings.mail_provider, settings.env)
     # Per-app limiters: state lives with the app instance (and resets with it in tests).
     app.state.limiters = {
         "login": FixedWindowLimiter(settings.login_attempts_per_min, 60),

@@ -22,12 +22,15 @@ from app.core.security import (
     verify_password,
 )
 from app.db.base import new_id
-from app.models import RefreshToken, User
+from app.models import PasswordResetToken, RefreshToken, User
 from app.repositories import tokens as token_repo
 from app.repositories import users as user_repo
-from app.schemas.auth import LoginIn, RegisterIn
+from app.schemas.auth import LoginIn, RegisterIn, ResetPasswordIn
+from app.services.mail import Mail, MailProvider
 
-_INVALID_CREDENTIALS = AppError(401, "INVALID_CREDENTIALS", "Email or password is incorrect.")
+
+def _invalid_credentials() -> AppError:
+    return AppError(401, "INVALID_CREDENTIALS", "Email or password is incorrect.")
 
 
 def _now() -> datetime:
@@ -88,9 +91,9 @@ async def login(
     user = await user_repo.get_by_email(db, data.email)
     if user is None:
         verify_dummy()
-        raise _INVALID_CREDENTIALS
+        raise _invalid_credentials()
     if not verify_password(data.password, user.password_hash):
-        raise _INVALID_CREDENTIALS
+        raise _invalid_credentials()
     tokens, _ = await _issue_session(db, user, settings, user_agent=user_agent)
     await db.commit()
     return user, tokens
@@ -139,3 +142,62 @@ async def logout(db: AsyncSession, raw_token: str | None) -> None:
     if current is not None:
         await token_repo.revoke_family(db, current.family_id, _now())
         await db.commit()
+
+
+async def request_password_reset(
+    db: AsyncSession, email: str, settings: Settings, mailer: MailProvider
+) -> None:
+    """Always succeeds from the caller's view, so it can't be used to discover
+    which emails have accounts."""
+    user = await user_repo.get_by_email(db, email)
+    if user is None:
+        return
+    now = _now()
+    # Only the newest link works.
+    await token_repo.invalidate_reset_tokens(db, user.id, now)
+    raw = new_opaque_token()
+    db.add(
+        PasswordResetToken(
+            id=new_id(),
+            user_id=user.id,
+            token_hash=sha256_hex(raw),
+            expires_at=now + timedelta(minutes=settings.password_reset_ttl_min),
+        )
+    )
+    await db.commit()
+    link = f"{settings.frontend_url.rstrip('/')}/reset-password?token={raw}"
+    await mailer.send(
+        Mail(
+            to=user.email,
+            subject="Reset your RouteWise password",
+            body=(
+                f"Hi {user.full_name},\n\n"
+                f"Use this link to choose a new password. It expires in "
+                f"{settings.password_reset_ttl_min} minutes and works once:\n\n{link}\n\n"
+                "If you didn't ask for this, you can ignore this email."
+            ),
+        )
+    )
+
+
+async def reset_password(db: AsyncSession, data: ResetPasswordIn) -> None:
+    invalid = AppError(
+        400, "RESET_TOKEN_INVALID", "This reset link is invalid or expired. Request a new one."
+    )
+    token = await token_repo.get_reset_token_for_update(db, sha256_hex(data.token))
+    now = _now()
+    if token is None or token.used_at is not None or token.expires_at <= now:
+        raise invalid
+    user = await user_repo.get_by_id(db, token.user_id)
+    if user is None:
+        raise invalid
+    if data.password.strip().lower() == user.email:
+        raise AppError(422, "PASSWORD_INVALID", "Password can't be the same as your email.")
+
+    user.password_hash = hash_password(data.password)
+    # Kill every existing session: access tokens via session_version, refresh tokens
+    # by revocation.
+    user.session_version += 1
+    token.used_at = now
+    await token_repo.revoke_all_for_user(db, user.id, now)
+    await db.commit()
