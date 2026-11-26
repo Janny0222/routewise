@@ -17,7 +17,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
@@ -96,8 +96,40 @@ def app(settings: Settings, db_session: AsyncSession) -> FastAPI:
     return application
 
 
+def make_client(app: FastAPI) -> AsyncClient:
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    return AsyncClient(transport=transport, base_url="https://testserver")
+
+
 @pytest.fixture
 async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
-    transport = ASGITransport(app=app, raise_app_exceptions=False)
-    async with AsyncClient(transport=transport, base_url="https://testserver") as c:
+    async with make_client(app) as c:
         yield c
+
+
+@pytest.fixture
+async def other_client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    """A second browser: separate cookie jar, same app and database."""
+    async with make_client(app) as c:
+        yield c
+
+
+DEFAULT_PASSWORD = "correct-horse-battery"
+
+
+async def register(
+    client: AsyncClient,
+    email: str = "jan@example.com",
+    password: str = DEFAULT_PASSWORD,
+    full_name: str = "Jan Dela Cruz",
+) -> Response:
+    return await client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": password, "full_name": full_name},
+        headers=csrf_headers(client),
+    )
+
+
+def csrf_headers(client: AsyncClient) -> dict[str, str]:
+    token = client.cookies.get("csrf_token")
+    return {"X-CSRF-Token": token} if token else {}

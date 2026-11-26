@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     password_reset_ttl_min: int = Field(default=30, ge=5, le=240)
     invitation_ttl_days: int = Field(default=7, ge=1, le=30)
 
+    # Application-level abuse limits (per client IP, or IP + email for login).
+    login_attempts_per_min: int = Field(default=10, ge=1)
+    registrations_per_min: int = Field(default=5, ge=1)
+    password_resets_per_15min: int = Field(default=5, ge=1)
+
     cookie_secure: bool = True
     cors_origins: list[str] = []
     trust_proxy: bool = False
@@ -47,4 +52,4 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()  # type: ignore[call-arg]  # values come from the environment
+    return Settings()  # values come from the environment

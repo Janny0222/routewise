@@ -53,7 +53,9 @@ def create_access_token(
     lifetime: timedelta | None = None,
 ) -> str:
     now = datetime.now(UTC)
-    exp = now + (lifetime if lifetime is not None else timedelta(minutes=settings.access_token_ttl_min))
+    exp = now + (
+        lifetime if lifetime is not None else timedelta(minutes=settings.access_token_ttl_min)
+    )
     payload = {
         "sub": str(user_id),
         "ver": session_version,

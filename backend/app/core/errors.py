@@ -45,11 +45,15 @@ def conflict(code: str, message: str) -> AppError:
     return AppError(409, code, message)
 
 
-def forbidden(code: str = "FORBIDDEN", message: str = "You don't have permission to do that.") -> AppError:
+def forbidden(
+    code: str = "FORBIDDEN", message: str = "You don't have permission to do that."
+) -> AppError:
     return AppError(403, code, message)
 
 
-def unauthorized(code: str = "NOT_AUTHENTICATED", message: str = "Sign in to continue.") -> AppError:
+def unauthorized(
+    code: str = "NOT_AUTHENTICATED", message: str = "Sign in to continue."
+) -> AppError:
     return AppError(401, code, message)
 
 
@@ -92,23 +96,26 @@ def error_response(
 
 
 async def _app_error(request: Request, exc: Exception) -> JSONResponse:
-    assert isinstance(exc, AppError)
-    return error_response(
-        request, exc.status_code, exc.code, exc.message, exc.details, exc.headers
-    )
+    if not isinstance(exc, AppError):  # pragma: no cover - registration guarantees type
+        raise exc
+    return error_response(request, exc.status_code, exc.code, exc.message, exc.details, exc.headers)
 
 
 async def _http_error(request: Request, exc: Exception) -> JSONResponse:
-    assert isinstance(exc, StarletteHTTPException)
+    if not isinstance(exc, StarletteHTTPException):  # pragma: no cover
+        raise exc
     code = _HTTP_CODES.get(exc.status_code, "HTTP_ERROR")
     message = exc.detail if isinstance(exc.detail, str) else "Request failed."
     if exc.status_code == 404:
         message = "Not found."
-    return error_response(request, exc.status_code, code, message, headers=exc.headers)
+    return error_response(
+        request, exc.status_code, code, message, headers=dict(exc.headers or {}) or None
+    )
 
 
 async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
-    assert isinstance(exc, RequestValidationError)
+    if not isinstance(exc, RequestValidationError):  # pragma: no cover
+        raise exc
     errors = [
         {"loc": list(e.get("loc", ())), "msg": e.get("msg", ""), "type": e.get("type", "")}
         for e in exc.errors()
