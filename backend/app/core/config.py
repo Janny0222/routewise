@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr = Field(min_length=32)
     access_token_ttl_min: int = Field(default=15, ge=1, le=60)
     refresh_token_ttl_days: int = Field(default=14, ge=1, le=90)
+    # Two tabs refreshing at once present the same token; the loser gets a fresh
+    # session instead of a theft alarm if it arrives within this window.
+    refresh_reuse_grace_s: int = Field(default=30, ge=0, le=120)
     password_reset_ttl_min: int = Field(default=30, ge=5, le=240)
     invitation_ttl_days: int = Field(default=7, ge=1, le=30)
 
@@ -36,7 +39,12 @@ class Settings(BaseSettings):
 
     cookie_secure: bool = True
     cors_origins: list[str] = []
+    # Behind the Cloudflare Pages Function proxy: it overwrites the client-IP header and
+    # sends X-Proxy-Secret. The header is trusted only when that secret matches, so a
+    # client calling the backend directly cannot choose its own rate-limit bucket.
     trust_proxy: bool = False
+    proxy_secret: SecretStr | None = None
+    client_ip_header: str = "x-routewise-client-ip"
     frontend_url: str = "http://localhost:5173"
 
     mail_provider: Literal["console", "memory", "disabled"] = "console"

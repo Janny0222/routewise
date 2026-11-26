@@ -15,11 +15,11 @@ from app.core.cookies import SessionTokens
 from app.core.errors import AppError, conflict
 from app.core.security import (
     create_access_token,
-    hash_password,
+    hash_password_async,
     new_opaque_token,
     sha256_hex,
-    verify_dummy,
-    verify_password,
+    verify_dummy_async,
+    verify_password_async,
 )
 from app.db.base import new_id
 from app.models import PasswordResetToken, RefreshToken, User
@@ -71,7 +71,7 @@ async def register(
         id=new_id(),
         email=data.email,
         full_name=data.full_name,
-        password_hash=hash_password(data.password),
+        password_hash=await hash_password_async(data.password),
         session_version=0,
     )
     db.add(user)
@@ -90,9 +90,9 @@ async def login(
 ) -> tuple[User, SessionTokens]:
     user = await user_repo.get_by_email(db, data.email)
     if user is None:
-        verify_dummy()
+        await verify_dummy_async()
         raise _invalid_credentials()
-    if not verify_password(data.password, user.password_hash):
+    if not await verify_password_async(data.password, user.password_hash):
         raise _invalid_credentials()
     tokens, _ = await _issue_session(db, user, settings, user_agent=user_agent)
     await db.commit()
@@ -111,8 +111,23 @@ async def refresh_session(
 
     now = _now()
     if current.replaced_by_id is not None:
-        # Someone presented a token that was already rotated: assume theft and kill
-        # every session descended from that login.
+        rotated_recently = (
+            current.revoked_at is not None
+            and (now - current.revoked_at).total_seconds() <= settings.refresh_reuse_grace_s
+        )
+        if rotated_recently and await token_repo.family_is_active(db, current.family_id, now):
+            # Two tabs refreshed at the same moment with the same cookie. The loser
+            # gets its own fresh token in the same family instead of a theft alarm.
+            user = await user_repo.get_by_id(db, current.user_id)
+            if user is None:
+                raise invalid
+            tokens, _ = await _issue_session(
+                db, user, settings, family_id=current.family_id, user_agent=user_agent
+            )
+            await db.commit()
+            return user, tokens
+        # A rotated token presented again later: assume theft and kill every
+        # session descended from that login.
         await token_repo.revoke_family(db, current.family_id, now)
         await db.commit()
         raise AppError(
@@ -194,7 +209,7 @@ async def reset_password(db: AsyncSession, data: ResetPasswordIn) -> None:
     if data.password.strip().lower() == user.email:
         raise AppError(422, "PASSWORD_INVALID", "Password can't be the same as your email.")
 
-    user.password_hash = hash_password(data.password)
+    user.password_hash = await hash_password_async(data.password)
     # Kill every existing session: access tokens via session_version, refresh tokens
     # by revocation.
     user.session_version += 1

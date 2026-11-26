@@ -90,3 +90,9 @@ class InvitationOut(ORMModel):
     role: Role
     expires_at: datetime
     created_at: datetime
+
+
+class InvitationCreated(InvitationOut):
+    # Returned only to the inviting admin. The MVP sends no email in production, so
+    # the admin shares this link with the invitee directly.
+    accept_url: str

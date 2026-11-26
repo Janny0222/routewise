@@ -8,6 +8,7 @@ from app.models import User, WorkspaceMember
 from app.permissions import Permission
 from app.schemas.workspace import (
     InvitationCreate,
+    InvitationCreated,
     InvitationOut,
     MemberOut,
     MemberRoleUpdate,
@@ -53,16 +54,18 @@ async def remove_member(user_id: UUID, ctx: WorkspaceCtx, db: DbDep) -> Response
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/invitations", status_code=status.HTTP_201_CREATED, response_model=InvitationOut)
+@router.post("/invitations", status_code=status.HTTP_201_CREATED, response_model=InvitationCreated)
 async def create_invitation(
     data: InvitationCreate,
     ctx: ManageCtx,
     db: DbDep,
     settings: SettingsDep,
     mailer: MailerDep,
-) -> InvitationOut:
-    invitation = await member_service.create_invitation(db, ctx, data, settings, mailer)
-    return InvitationOut.model_validate(invitation)
+) -> InvitationCreated:
+    invitation, link = await member_service.create_invitation(db, ctx, data, settings, mailer)
+    return InvitationCreated(
+        **InvitationOut.model_validate(invitation).model_dump(), accept_url=link
+    )
 
 
 @router.get("/invitations", response_model=list[InvitationOut])

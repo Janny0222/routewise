@@ -11,7 +11,7 @@ Role rules (spec §F, approved):
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -114,7 +114,7 @@ async def create_invitation(
     data: InvitationCreate,
     settings: Settings,
     mailer: MailProvider,
-) -> WorkspaceInvitation:
+) -> tuple[WorkspaceInvitation, str]:
     if data.role not in assignable_roles(ctx.role):
         raise _not_assignable()
 
@@ -125,6 +125,20 @@ async def create_invitation(
     )
     if existing_member is not None:
         raise conflict("ALREADY_MEMBER", "That person is already a member of this workspace.")
+
+    # An expired invitation still occupies the "one pending invite per email" slot;
+    # retire it so the admin can invite again.
+    await db.execute(
+        update(WorkspaceInvitation)
+        .where(
+            WorkspaceInvitation.workspace_id == ctx.workspace.id,
+            WorkspaceInvitation.email == data.email,
+            WorkspaceInvitation.accepted_at.is_(None),
+            WorkspaceInvitation.revoked_at.is_(None),
+            WorkspaceInvitation.expires_at <= _now(),
+        )
+        .values(revoked_at=_now())
+    )
 
     raw = new_opaque_token()
     invitation = WorkspaceInvitation(
@@ -168,7 +182,7 @@ async def create_invitation(
             ),
         )
     )
-    return invitation
+    return invitation, link
 
 
 async def list_pending_invitations(

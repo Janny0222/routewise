@@ -1,5 +1,10 @@
-from httpx import AsyncClient
+from datetime import UTC, datetime, timedelta
 
+from httpx import AsyncClient
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import RefreshToken
 from tests.conftest import DEFAULT_PASSWORD, csrf_headers, register
 
 
@@ -129,11 +134,19 @@ async def test_refresh_rotates_token(client: AsyncClient) -> None:
     assert (await client.get("/api/v1/auth/me")).status_code == 200
 
 
-async def test_reused_refresh_token_revokes_family(client: AsyncClient) -> None:
+async def test_reused_refresh_token_revokes_family(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
     await register(client)
     stolen = client.cookies.get("refresh_token")
     await client.post("/api/v1/auth/refresh", headers=csrf_headers(client))
     current = client.cookies.get("refresh_token")
+    # Move the rotation outside the two-tabs grace window.
+    await db_session.execute(
+        update(RefreshToken)
+        .where(RefreshToken.revoked_at.is_not(None))
+        .values(revoked_at=datetime.now(UTC) - timedelta(minutes=5))
+    )
 
     client.cookies.clear()
     replay = await client.post(

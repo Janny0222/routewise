@@ -5,6 +5,7 @@ restart. If we ever run more than one instance, swap the store for Postgres or
 Redis behind the same `hit()` interface.
 """
 
+import hmac
 import math
 import time
 from collections.abc import Awaitable, Callable
@@ -52,12 +53,19 @@ class FixedWindowLimiter:
 
 
 def client_ip(request: Request) -> str:
-    """Behind Render/Cloudflare the socket peer is the proxy; only then trust the
-    left-most X-Forwarded-For entry (TRUST_PROXY=true)."""
-    if request.app.state.settings.trust_proxy:
-        forwarded = request.headers.get("x-forwarded-for")
-        if forwarded:
-            return forwarded.split(",")[0].strip()
+    """The rate-limit key for a request.
+
+    Never X-Forwarded-For: clients can prepend anything to it. Behind our own proxy
+    (TRUST_PROXY=true) we read a single header the proxy overwrites, and only when the
+    request also carries the proxy's shared secret. Otherwise: the socket peer.
+    """
+    settings = request.app.state.settings
+    if settings.trust_proxy and settings.proxy_secret is not None:
+        presented = request.headers.get("x-proxy-secret", "").encode()
+        expected = settings.proxy_secret.get_secret_value().encode()
+        forwarded = request.headers.get(settings.client_ip_header)
+        if forwarded and hmac.compare_digest(presented, expected):
+            return forwarded.strip()
     return request.client.host if request.client else "unknown"
 
 

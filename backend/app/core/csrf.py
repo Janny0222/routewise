@@ -8,9 +8,8 @@ session cookie (register, login, forgot-password) have nothing to protect.
 """
 
 import hmac
-from http.cookies import SimpleCookie
 
-from starlette.requests import Request
+from starlette.requests import Request, cookie_parser
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.core.cookies import ACCESS_COOKIE, CSRF_COOKIE, REFRESH_COOKIE
@@ -20,14 +19,11 @@ _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
 def _cookies(scope: Scope) -> dict[str, str]:
-    jar: SimpleCookie = SimpleCookie()
-    for name, value in scope["headers"]:
-        if name == b"cookie":
-            try:
-                jar.load(value.decode("latin-1"))
-            except Exception:  # noqa: S112 - malformed cookie header: treat as no cookies
-                continue
-    return {k: m.value for k, m in jar.items()}
+    # Same lenient parser Starlette uses for request.cookies, so the CSRF check and
+    # authentication always see the same cookies (a malformed foreign cookie can
+    # neither hide the session cookie from this check nor hide csrf_token).
+    header = next((v.decode("latin-1") for k, v in scope["headers"] if k == b"cookie"), "")
+    return cookie_parser(header)
 
 
 class CSRFMiddleware:

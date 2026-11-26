@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
+import anyio
+import anyio.to_thread
 import jwt
 from pwdlib import PasswordHash
 
@@ -94,3 +96,23 @@ def new_opaque_token() -> str:
 
 def sha256_hex(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+# Argon2 is deliberately slow (~90 ms here, several hundred on a 0.1-CPU host) and uses
+# 64 MiB per hash. Running it on the event loop would freeze every other request, so
+# it runs in worker threads, at most two at a time to cap memory on a 512 MB instance.
+_HASH_LIMITER = anyio.CapacityLimiter(2)
+
+
+async def hash_password_async(password: str) -> str:
+    return await anyio.to_thread.run_sync(hash_password, password, limiter=_HASH_LIMITER)
+
+
+async def verify_password_async(password: str, password_hash: str) -> bool:
+    return await anyio.to_thread.run_sync(
+        verify_password, password, password_hash, limiter=_HASH_LIMITER
+    )
+
+
+async def verify_dummy_async() -> None:
+    await anyio.to_thread.run_sync(verify_dummy, limiter=_HASH_LIMITER)

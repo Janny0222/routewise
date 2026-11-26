@@ -46,3 +46,17 @@ async def invalidate_reset_tokens(db: AsyncSession, user_id: UUID, now: datetime
         .where(PasswordResetToken.user_id == user_id, PasswordResetToken.used_at.is_(None))
         .values(used_at=now)
     )
+
+
+async def family_is_active(db: AsyncSession, family_id: UUID, now: datetime) -> bool:
+    """True while the login still has a usable token (not logged out / revoked)."""
+    found = await db.scalar(
+        select(RefreshToken.id)
+        .where(
+            RefreshToken.family_id == family_id,
+            RefreshToken.revoked_at.is_(None),
+            RefreshToken.expires_at > now,
+        )
+        .limit(1)
+    )
+    return found is not None

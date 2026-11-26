@@ -15,7 +15,7 @@
 - Strict tenant isolation: non-members get `404` for anything in another workspace
 - Activity log for workspace and membership changes
 - One error envelope everywhere: `{"error": {"code", "message", "details", "request_id"}}`
-- 81 automated tests against a real Postgres, Alembic migrations, ruff + mypy (strict), Docker image, GitHub Actions CI
+- 90 automated tests against a real Postgres, Alembic migrations, ruff + mypy (strict), Docker image, GitHub Actions CI
 
 ## Run it locally
 
