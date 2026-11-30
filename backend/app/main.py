@@ -1,0 +1,62 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.v1 import health
+from app.api.v1.router import api_router
+from app.core.config import Settings, get_settings
+from app.core.csrf import CSRFMiddleware
+from app.core.errors import register_exception_handlers
+from app.core.logging import RequestIdMiddleware, configure_logging
+from app.core.rate_limit import FixedWindowLimiter
+from app.db.session import build_engine, build_sessionmaker
+from app.services.mail import build_mail_provider
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging(settings)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        engine = build_engine(settings)
+        app.state.engine = engine
+        app.state.sessionmaker = build_sessionmaker(engine)
+        yield
+        await engine.dispose()
+
+    app = FastAPI(
+        title="RouteWise API",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url="/docs" if settings.enable_docs else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if settings.enable_docs else None,
+    )
+    app.state.settings = settings
+    app.state.mail_provider = build_mail_provider(settings.mail_provider, settings.env)
+    # Per-app limiters: state lives with the app instance (and resets with it in tests).
+    app.state.limiters = {
+        "login": FixedWindowLimiter(settings.login_attempts_per_min, 60),
+        "register": FixedWindowLimiter(settings.registrations_per_min, 60),
+        "forgot_password": FixedWindowLimiter(settings.password_resets_per_15min, 15 * 60),
+    }
+
+    register_exception_handlers(app)
+    # Starlette runs the last-added middleware first: request IDs wrap everything.
+    app.add_middleware(CSRFMiddleware)
+    if settings.cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_origins,
+            allow_credentials=True,
+            allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
+            allow_headers=["Content-Type", "X-CSRF-Token", "X-Request-ID", "Idempotency-Key"],
+        )
+    app.add_middleware(RequestIdMiddleware)
+
+    app.include_router(health.router)
+    app.include_router(api_router)
+    return app
