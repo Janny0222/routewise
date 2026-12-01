@@ -24,7 +24,7 @@ DEPOT = LngLat(121.0819, 14.5794)  # Pasig
 
 
 def make_problem(stops: int, vehicles: int, time_limit_s: int, seed: int) -> Problem:
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # noqa: S311 — reproducible test data, not security
     points = [DEPOT] + [
         LngLat(rng.uniform(120.98, 121.11), rng.uniform(14.50, 14.70)) for _ in range(stops)
     ]
