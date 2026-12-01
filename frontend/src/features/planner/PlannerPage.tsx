@@ -265,7 +265,7 @@ export function PlannerPage() {
                   ? 'Every stop is reachable from the depot.'
                   : `${access.unreachable_count} stop${access.unreachable_count === 1 ? '' : 's'} can’t be reached.`}
               </p>
-              {access.estimated && <EstimateNote />}
+              {access.estimated && !route && <EstimateNote />}
             </div>
           )}
           {route && (

@@ -99,7 +99,13 @@ export function PlannerMap({ depot, stops, route, mode3d, onToggleStop, fitKey }
       attributionControl: { compact: true },
     })
     instance.addControl(new NavigationControl({ visualizePitch: true }), 'bottom-right')
-    instance.on('style.load', () => addLayers(instance))
+    instance.on('style.load', () => {
+      addLayers(instance)
+      sync(instance)
+    })
+    instance.on('pitchend', () => {
+      if (container.current) container.current.dataset.pitch = String(Math.round(instance.getPitch()))
+    })
     instance.on('click', 'rw-stops', (e: MapLayerMouseEvent) => {
       const id = e.features?.[0]?.properties?.id
       if (typeof id === 'string') onToggle.current(id)
@@ -196,14 +202,30 @@ export function PlannerMap({ depot, stops, route, mode3d, onToggleStop, fitKey }
     })
   }
 
-  // Keep sources in sync with props.
+  /**
+   * Push the latest data into the map. Runs after every style load and on every data
+   * change. Deliberately not gated on isStyleLoaded(): that is false while tiles are
+   * still loading, which silently dropped updates (the route never appeared).
+   */
+  function sync(instance: MapLibreMap) {
+    const { depot: d, stops: s, route: r } = latest.current
+    const stopsSource = instance.getSource('rw-stops') as GeoJSONSource | undefined
+    if (!stopsSource) return
+    stopsSource.setData(stopsGeoJSON(s))
+    ;(instance.getSource('rw-depot') as GeoJSONSource).setData(pointGeoJSON(d))
+    ;(instance.getSource('rw-route') as GeoJSONSource).setData(lineGeoJSON(r))
+    instance.setPaintProperty('rw-route', 'line-dasharray', r?.estimated ? [1.5, 1.5] : [1, 0])
+    // Record what was drawn, for tests and debugging (a canvas can't be inspected).
+    if (container.current) {
+      container.current.dataset.routePoints = String(r?.coordinates.length ?? 0)
+      container.current.dataset.numberedStops = String(s.filter((p) => p.seq !== null).length)
+    }
+  }
+
   useEffect(() => {
-    const instance = map.current
-    if (!instance?.isStyleLoaded() || !instance.getSource('rw-stops')) return
-    ;(instance.getSource('rw-stops') as GeoJSONSource).setData(stopsGeoJSON(stops))
-    ;(instance.getSource('rw-depot') as GeoJSONSource).setData(pointGeoJSON(depot))
-    ;(instance.getSource('rw-route') as GeoJSONSource).setData(lineGeoJSON(route))
-    instance.setPaintProperty('rw-route', 'line-dasharray', route?.estimated ? [1.5, 1.5] : [1, 0])
+    if (map.current) sync(map.current)
+    // sync reads the latest props from a ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stops, depot, route])
 
   // 2D / 3D.
@@ -219,14 +241,21 @@ export function PlannerMap({ depot, stops, route, mode3d, onToggleStop, fitKey }
   // Fit to everything on request.
   useEffect(() => {
     const instance = map.current
-    const { depot: d, stops: s, route: r } = latest.current
+    const { depot: d, stops: s, route: r, mode3d: m3 } = latest.current
     if (!instance) return
     const bounds = new LngLatBounds()
     if (d) bounds.extend([d.lng, d.lat])
     s.forEach((p) => bounds.extend([p.lng, p.lat]))
     r?.coordinates.forEach((c) => bounds.extend([c[0], c[1]]))
     if (bounds.isEmpty()) return
-    instance.fitBounds(bounds, { padding: 80, maxZoom: 15, duration: reducedMotion() ? 0 : 1000 })
+    instance.fitBounds(bounds, {
+      padding: 80,
+      maxZoom: 15,
+      // Keep the 3D tilt; fitBounds would otherwise flatten the view.
+      pitch: m3 ? 55 : 0,
+      bearing: m3 ? -20 : 0,
+      duration: reducedMotion() ? 0 : 1000,
+    })
   }, [fitKey])
 
   return (

@@ -2,7 +2,7 @@
 
 **Smarter routes. Better deliveries.** A fleet and route-optimization SaaS built with FastAPI, PostgreSQL, Google OR-Tools, React and MapLibre.
 
-> Status: **Phase 4 — Fleet & deliveries.** Accounts, workspaces, fleet, depots and deliveries (with CSV import, address lookup and map pins) work end to end. Route planning on the map and optimization arrive in the next phases. See the [Phase 1 architecture](docs/phase-1/routewise-phase-1-architecture.md) and the [design prototype](docs/phase-1/design-prototype.html).
+> Status: **Phase 5 — Map & routing.** Accounts, workspaces, fleet, deliveries and a map-first Route Planner (road-access checks and route previews) work end to end. Automatic route optimization (OR-Tools) arrives in Phase 6.
 
 ## What works today
 
@@ -15,7 +15,7 @@
 - Strict tenant isolation: non-members get `404` for anything in another workspace
 - Activity log for workspace and membership changes
 - One error envelope everywhere: `{"error": {"code", "message", "details", "request_id"}}`
-- 148 backend tests and 94 frontend unit/component tests, plus Playwright end-to-end runs against the real stack
+- 180 backend tests and 101 frontend unit/component tests, plus Playwright end-to-end runs against the real stack
 
 ## Run it locally
 
@@ -61,7 +61,7 @@ npm run dev              # http://localhost:5173
 | `npm run typecheck` / `npm run lint` | TypeScript and oxlint |
 | `npm run gen:api` | Regenerate API types from the backend's OpenAPI schema (CI fails if they're stale) |
 
-What works in the UI today: sign up, sign in, forgot/reset password, onboarding, workspace switching (top bar and `Ctrl/⌘ K`), light/dark mode, workspace and cost settings, members and roles, invitations with shareable links, **Fleet** (vehicles, drivers, depots pinned on a live map) and **Deliveries** (search, filters, CSV import with row-by-row checks, address lookup and map pins). Planner and Reports say what they will do and show no sample data.
+What works in the UI today: sign up, sign in, forgot/reset password, onboarding, workspace switching (top bar and `Ctrl/⌘ K`), light/dark mode, workspace and cost settings, members and roles, invitations with shareable links, **Fleet** (vehicles, drivers, depots pinned on a live map) and **Deliveries** (search, filters, CSV import with row-by-row checks, address lookup and map pins), and a map-first **Route Planner** (road-access check and route preview in your order). Reports says what it will do and shows no sample data.
 
 ## Address lookup (geocoding)
 
@@ -70,6 +70,17 @@ RouteWise looks up delivery addresses with [Nominatim](https://nominatim.org/) (
 A result is applied automatically only when it is precise (an address or street). City- or neighborhood-level matches are marked **Needs review** so a person picks the right result or pins the map. Philippine addresses are often only partly mapped in OpenStreetMap, so expect some pins.
 
 Set `GEOCODER=fixture` to use a small offline list of Metro Manila landmarks instead (used by the tests).
+
+## Road routing
+
+The Route Planner checks that every stop is reachable by road and previews a route in the order you pick, on a MapLibre map. Distances come from **openrouteservice** (HeiGIT), which needs a free personal API key:
+
+1. Sign up at https://account.heigit.org and copy your key.
+2. In `backend/.env`: `ROUTER=ors` and `ORS_API_KEY=<your key>`. The key stays on the server.
+
+Without a key the app uses a **straight-line estimate** (distance × 1.3 at 30 km/h) and says so everywhere: estimate routes are dashed on the map and labeled "Straight-line estimate, not road data".
+
+Road matrices are cached per origin–destination pair for 30 days, so re-checking the same stops costs nothing; daily budgets (app-wide and per workspace) keep usage well inside the free plan. Planner limits: up to 30 stops per check, 50 points per preview.
 
 ## Tests and checks
 
