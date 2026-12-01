@@ -34,7 +34,7 @@ def csv(*rows: str) -> str:
     return "\n".join([HEADER, *rows]) + "\n"
 
 
-GOOD = 'MS-1,SM Megamall receiving,"EDSA, Mandaluyong",14.585,121.0567,0917 000 0000,8,,high,2026-12-02 09:00,2026-12-02 12:00,10,Gate B'
+GOOD = 'MS-1,SM Megamall receiving,"EDSA, Mandaluyong",14.585,121.0567,0917 000 0000,8,,high,2026-12-02 09:00,2026-12-02 12:00,10,Gate B'  # noqa: E501 - a real CSV line reads best unbroken
 NO_COORDS = 'MS-2,Trinoma,"North Ave, Quezon City",,,,12.5,0.4,normal,,,,'
 
 
