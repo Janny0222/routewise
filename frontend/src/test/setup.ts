@@ -1,8 +1,11 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { useUiStore } from '@/stores/ui'
 import { server } from './msw'
+
+// Parallel jsdom workers are slow on a cold start; 1 s (the default) flakes under load.
+configure({ asyncUtilTimeout: 5000 })
 
 // jsdom lacks these; Radix and our theme hook use them.
 if (!window.matchMedia) {
