@@ -2,10 +2,10 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "phase1-prototype",
-      "runtimeExecutable": "node",
-      "runtimeArgs": ["C:/Users/Lenovo/AppData/Local/Temp/claude/0872f23a76184312/be657b30-8d2f-4e4c-b30f-fd5bdb64a434/scratchpad/serve.js", "D:/Documents/Projects/RouteWise/docs/phase-1"],
-      "port": 4173
+      "name": "frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
+      "port": 5173
     }
   ]
 }
