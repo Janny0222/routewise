@@ -1,7 +1,8 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Response, UploadFile, status
+from pydantic import BaseModel
 
 from app.api.deps import DbDep, PageDep, require
 from app.domain import DeliveryStatus, LocationStatus, Priority
@@ -18,6 +19,7 @@ from app.schemas.delivery import (
     LocationIn,
     StatusHistoryOut,
 )
+from app.services import csv_import
 from app.services import deliveries as service
 from app.services.context import WorkspaceContext
 
@@ -60,6 +62,58 @@ async def list_deliveries(
 @router.get("/summary", response_model=DeliverySummary)
 async def delivery_summary(ctx: ReadCtx, db: DbDep) -> DeliverySummary:
     return DeliverySummary(**await service.summary(db, ctx.workspace.id))
+
+
+# --- CSV (declared before /{delivery_id} so these paths are not read as IDs) ----------
+
+
+class CsvRowOut(BaseModel):
+    row: int
+    values: dict[str, str]
+    errors: dict[str, str]
+
+
+class CsvPreviewOut(BaseModel):
+    rows: list[CsvRowOut]
+    valid: int
+    invalid: int
+
+
+class CsvImportOut(BaseModel):
+    rows: list[CsvRowOut]
+    created: int
+    skipped: int
+
+
+@router.get("/csv-template", response_class=Response)
+async def csv_template(ctx: ReadCtx) -> Response:
+    return Response(
+        content=csv_import.TEMPLATE.encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="routewise-deliveries-template.csv"'},
+    )
+
+
+@router.post("/import/preview", response_model=CsvPreviewOut)
+async def import_preview(file: UploadFile, ctx: WriteCtx, db: DbDep) -> CsvPreviewOut:
+    results = await csv_import.validate(db, ctx, await file.read(csv_import.MAX_BYTES + 1))
+    invalid = sum(1 for r in results if r.errors)
+    return CsvPreviewOut(
+        rows=[CsvRowOut(**r.to_json()) for r in results],
+        valid=len(results) - invalid,
+        invalid=invalid,
+    )
+
+
+@router.post("/import", response_model=CsvImportOut)
+async def import_deliveries(file: UploadFile, ctx: WriteCtx, db: DbDep) -> CsvImportOut:
+    results = await csv_import.validate(db, ctx, await file.read(csv_import.MAX_BYTES + 1))
+    created = await csv_import.import_rows(db, ctx, results)
+    return CsvImportOut(
+        rows=[CsvRowOut(**r.to_json()) for r in results],
+        created=created,
+        skipped=len(results) - created,
+    )
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=DeliveryOut)
