@@ -80,11 +80,9 @@ const appRoutes: RouteObject[] = [
           },
           {
             path: 'deliveries',
-            ...comingSoon(
-              'Deliveries',
-              "Add and import deliveries, check addresses on the map and track each stop's status.",
-              'Delivery management',
-            ),
+            ...page(async () => ({
+              Component: (await import('@/features/deliveries/DeliveriesPage')).DeliveriesPage,
+            })),
           },
           {
             path: 'fleet',

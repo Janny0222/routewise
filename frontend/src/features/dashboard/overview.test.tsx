@@ -63,10 +63,16 @@ describe('OverviewPage', () => {
       'href',
       `/w/${ws.id}/settings/members`,
     )
-    for (const item of items.slice(1)) {
-      expect(within(item).queryByRole('link')).not.toBeInTheDocument()
-      expect(within(item).getByText('Coming soon')).toBeInTheDocument()
+    const links: [number, string, string][] = [
+      [1, 'Add your depot', 'fleet/depots'],
+      [2, 'Add vehicles', 'fleet/vehicles'],
+      [3, 'Import deliveries', 'deliveries'],
+    ]
+    for (const [index, name, path] of links) {
+      expect(within(items[index]).getByRole('link', { name })).toHaveAttribute('href', `/w/${ws.id}/${path}`)
     }
+    expect(within(items[4]).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(items[4]).getByText('Coming soon')).toBeInTheDocument()
   })
 
   it('does not offer team invites to roles that cannot invite', async () => {
