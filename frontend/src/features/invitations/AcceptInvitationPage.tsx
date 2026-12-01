@@ -16,7 +16,7 @@ export function AcceptInvitationPage() {
   const me = useMe()
   const accept = useAcceptInvitation()
   const navigate = useNavigate()
-  const signOut = useSignOut()
+  const signOut = useSignOut(`/invitations/${token}`)
   const here = encodeURIComponent(`/invitations/${token}`)
 
   if (me.isPending) return null

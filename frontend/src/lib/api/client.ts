@@ -74,15 +74,24 @@ export function setUnauthorizedHandler(handler: () => void): void {
   onUnauthorized = handler
 }
 
-let refreshInFlight: Promise<boolean> | null = null
+type RefreshOutcome = { ok: true } | { ok: false; sessionEnded: boolean; error: ApiError }
 
-function refreshOnce(): Promise<boolean> {
+let refreshInFlight: Promise<RefreshOutcome> | null = null
+
+/**
+ * Only a definite "no" from the server (401, or 403 from a stale CSRF cookie) ends the
+ * session. A network blip or 5xx during refresh must not sign anyone out: the refresh
+ * cookie may still be valid, and wiping the app would throw away unsaved work.
+ */
+function refreshOnce(): Promise<RefreshOutcome> {
   refreshInFlight ??= api
     .post('/auth/refresh', undefined, { _skipRefresh: true } as AxiosRequestConfig)
-    .then(() => true)
-    .catch(() => {
-      onUnauthorized()
-      return false
+    .then((): RefreshOutcome => ({ ok: true }))
+    .catch((error: unknown): RefreshOutcome => {
+      const apiError = toApiError(error)
+      const sessionEnded = apiError.status === 401 || apiError.status === 403
+      if (sessionEnded) onUnauthorized()
+      return { ok: false, sessionEnded, error: apiError }
     })
     .finally(() => {
       // Callers already waiting hold this promise; later 401s start a new refresh.
@@ -106,8 +115,8 @@ api.interceptors.response.use(undefined, async (error: unknown) => {
 
   if (!canRefresh) throw apiError
 
-  const refreshed = await refreshOnce()
-  if (!refreshed) throw apiError
+  const outcome = await refreshOnce()
+  if (!outcome.ok) throw outcome.sessionEnded ? apiError : outcome.error
   config._retried = true
   try {
     return await api.request(config)

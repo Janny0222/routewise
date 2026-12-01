@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
+import { toast } from 'sonner'
 import { useLogout } from '@/features/auth/queries'
 import { handleSessionExpired } from '@/lib/session'
 import { useUiStore } from '@/stores/ui'
@@ -12,21 +13,30 @@ export function initials(name: string): string {
 /**
  * Sign out, then land on a clean sign-in page.
  *
- * The old page's auth guard can render once more before navigation commits; the
- * signedOut flag stops it from redirecting to /login?next=<old page>, which would
- * send the next person who signs in on this browser to a workspace that isn't theirs.
+ * - Only after the server confirms. If the request fails (offline), the session
+ *   cookies are still valid; showing the sign-in page would let the next person on a
+ *   shared computer walk straight back into this account. Say so instead.
+ * - The old page's auth guard can render once more before navigation commits; the
+ *   signedOut flag stops it from redirecting to /login?next=<old page>, which would
+ *   send the next person who signs in to a workspace that isn't theirs.
+ * - `returnTo` is for app-chosen destinations only (e.g. the invitation being
+ *   accepted), never a value read from the URL.
  */
-export function useSignOut() {
+export function useSignOut(returnTo?: string) {
   const logout = useLogout()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   return () =>
     logout.mutate(undefined, {
-      onSettled: () => {
-        // Tell the auth guard this was deliberate, so it doesn't add ?next=<old page>.
+      onSuccess: () => {
         useUiStore.getState().setSignedOut(true)
-        navigate('/login', { replace: true })
+        navigate(returnTo ? `/login?next=${encodeURIComponent(returnTo)}` : '/login', {
+          replace: true,
+        })
         handleSessionExpired(queryClient)
+      },
+      onError: () => {
+        toast.error("Couldn't sign out. Check your connection and try again.")
       },
     })
 }

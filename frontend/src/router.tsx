@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { RedirectIfAuthed, RequireAuth } from '@/features/auth/RequireAuth'
 import { WorkspaceHome } from '@/features/workspaces/pages/WorkspaceHome'
 import { WorkspaceLayout } from '@/features/workspaces/WorkspaceLayout'
+import { RootErrorBoundary, RouteLoading } from './RootErrorBoundary'
 
 /*
  * Guards and the app shell load eagerly; every page is its own chunk (route-level
@@ -17,7 +18,7 @@ const comingSoon = (title: string, description: string, phase: string) =>
     return { Component: () => <ComingSoonPage title={title} description={description} phase={phase} /> }
   })
 
-export const routes: RouteObject[] = [
+const appRoutes: RouteObject[] = [
   {
     element: <RedirectIfAuthed />,
     children: [
@@ -124,6 +125,12 @@ export const routes: RouteObject[] = [
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },
+]
+
+// One pathless root so every page shares a friendly error screen (crashes, chunks
+// missing after a deploy) and a loading state while a lazy page first downloads.
+export const routes: RouteObject[] = [
+  { errorElement: <RootErrorBoundary />, hydrateFallbackElement: <RouteLoading />, children: appRoutes },
 ]
 
 export const router = createBrowserRouter(routes)
