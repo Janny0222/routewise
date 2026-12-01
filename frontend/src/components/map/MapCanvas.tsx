@@ -1,7 +1,18 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { Map as MapLibreMap, Marker, NavigationControl, type MapMouseEvent } from 'maplibre-gl'
+import {
+  Map as MapLibreMap,
+  Marker,
+  NavigationControl,
+  setWorkerUrl,
+  type MapMouseEvent,
+} from 'maplibre-gl'
+// MapLibre 6 loads its worker relative to its own module, which breaks once Vite
+// bundles it. Point it at the worker file explicitly (works in dev and in builds).
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useResolvedTheme } from '@/hooks/use-theme'
+
+setWorkerUrl(workerUrl)
 
 export type LatLng = { lat: number; lng: number }
 

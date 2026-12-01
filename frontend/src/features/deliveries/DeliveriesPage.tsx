@@ -243,8 +243,8 @@ export function DeliveriesPage() {
         </>
       )}
 
-      <DeliverySheet key={editing === 'new' ? 'new' : (editing?.id ?? 'closed')} delivery={editing} onClose={() => setEditing(null)} />
-      <LocationSheet key={locating?.id ?? 'closed'} delivery={locating} onClose={() => setLocating(null)} />
+      <DeliverySheet key={editing === 'new' ? 'new' : `edit-${editing?.id ?? 'closed'}`} delivery={editing} onClose={() => setEditing(null)} />
+      <LocationSheet key={`location-${locating?.id ?? 'closed'}`} delivery={locating} onClose={() => setLocating(null)} />
       <CancelDialog delivery={cancelling} onClose={() => setCancelling(null)} />
       <ImportDialog open={importing} onOpenChange={setImporting} />
     </>

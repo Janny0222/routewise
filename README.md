@@ -2,7 +2,7 @@
 
 **Smarter routes. Better deliveries.** A fleet and route-optimization SaaS built with FastAPI, PostgreSQL, Google OR-Tools, React and MapLibre.
 
-> Status: **Phase 3 — Frontend foundation.** Auth, workspaces, roles and tenant isolation work end to end in the web app. Fleet, deliveries, maps and route optimization arrive in the next phases. See the [Phase 1 architecture](docs/phase-1/routewise-phase-1-architecture.md) and the [design prototype](docs/phase-1/design-prototype.html).
+> Status: **Phase 4 — Fleet & deliveries.** Accounts, workspaces, fleet, depots and deliveries (with CSV import, address lookup and map pins) work end to end. Route planning on the map and optimization arrive in the next phases. See the [Phase 1 architecture](docs/phase-1/routewise-phase-1-architecture.md) and the [design prototype](docs/phase-1/design-prototype.html).
 
 ## What works today
 
@@ -15,7 +15,7 @@
 - Strict tenant isolation: non-members get `404` for anything in another workspace
 - Activity log for workspace and membership changes
 - One error envelope everywhere: `{"error": {"code", "message", "details", "request_id"}}`
-- 90 automated tests against a real Postgres, Alembic migrations, ruff + mypy (strict), Docker image, GitHub Actions CI
+- 148 backend tests and 94 frontend unit/component tests, plus Playwright end-to-end runs against the real stack
 
 ## Run it locally
 
@@ -61,7 +61,15 @@ npm run dev              # http://localhost:5173
 | `npm run typecheck` / `npm run lint` | TypeScript and oxlint |
 | `npm run gen:api` | Regenerate API types from the backend's OpenAPI schema (CI fails if they're stale) |
 
-What works in the UI today: sign up, sign in, forgot/reset password, onboarding, workspace switching (top bar and `Ctrl/⌘ K`), light/dark mode, workspace settings and cost settings, members and roles, invitations with shareable links, and an Overview that only shows real data. Planner, Deliveries, Fleet and Reports say what they'll do and show no sample data.
+What works in the UI today: sign up, sign in, forgot/reset password, onboarding, workspace switching (top bar and `Ctrl/⌘ K`), light/dark mode, workspace and cost settings, members and roles, invitations with shareable links, **Fleet** (vehicles, drivers, depots pinned on a live map) and **Deliveries** (search, filters, CSV import with row-by-row checks, address lookup and map pins). Planner and Reports say what they will do and show no sample data.
+
+## Address lookup (geocoding)
+
+RouteWise looks up delivery addresses with [Nominatim](https://nominatim.org/) (OpenStreetMap), free and without an API key, and follows its [usage policy](https://operations.osmfoundation.org/policies/nominatim/): at most one request per second for the whole app, an identifying User-Agent, and a 30-day cache. Lookups also have a configurable daily budget (`GEOCODE_DAILY_BUDGET`, default 500). When it runs out, the app says so and you can still pin locations on the map; it never switches to a paid service.
+
+A result is applied automatically only when it is precise (an address or street). City- or neighborhood-level matches are marked **Needs review** so a person picks the right result or pins the map. Philippine addresses are often only partly mapped in OpenStreetMap, so expect some pins.
+
+Set `GEOCODER=fixture` to use a small offline list of Metro Manila landmarks instead (used by the tests).
 
 ## Tests and checks
 

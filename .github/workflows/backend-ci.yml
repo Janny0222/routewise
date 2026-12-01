@@ -65,7 +65,31 @@ jobs:
 
   docker:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: routewise
+          POSTGRES_PASSWORD: routewise
+          POSTGRES_DB: routewise
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U routewise -d routewise"
+          --health-interval 3s --health-timeout 3s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - name: Build image
         run: docker build -t routewise-backend:ci backend
+      # Start the real image: catches missing runtime dependencies and failed migrations
+      # that the test job (which also installs dev dependencies) can't see.
+      - name: Start container and check readiness
+        run: |
+          docker run -d --name api --network host \
+            -e ENV=production \
+            -e DATABASE_URL=postgresql+psycopg://routewise:routewise@localhost:5432/routewise \
+            -e JWT_SECRET=ci-only-secret-0000000000000000000000000000 \
+            -e GEOCODER=fixture \
+            routewise-backend:ci
+          for i in $(seq 1 30); do curl -sf localhost:8000/readyz && exit 0; sleep 2; done
+          docker logs api
+          exit 1

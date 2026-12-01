@@ -16,7 +16,7 @@ export function AppShell({ workspace, children }: { workspace: Workspace; childr
         Skip to content
       </a>
       <TopNav workspace={workspace} />
-      <main id="main" className="mx-auto w-full max-w-[1440px] px-4 pt-6 pb-24 md:pb-10">
+      <main id="main" className="mx-auto w-full max-w-[1440px] px-4 pt-6 pb-24 lg:pb-10">
         {children}
       </main>
       <BottomNav workspaceId={workspace.id} />
