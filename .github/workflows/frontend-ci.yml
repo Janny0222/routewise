@@ -1,0 +1,54 @@
+name: frontend-ci
+
+on:
+  push:
+    branches: [main]
+    paths: ["frontend/**", "backend/app/**", ".github/workflows/frontend-ci.yml"]
+  pull_request:
+    paths: ["frontend/**", "backend/app/**", ".github/workflows/frontend-ci.yml"]
+
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.9"
+
+      - name: Install
+        run: npm ci
+
+      - name: API types are up to date with the backend
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/lib/api/ || (echo "Run 'npm run gen:api' and commit the result." && exit 1)
+
+      - name: Lint
+        run: npx oxlint src --ignore-pattern "src/components/ui/**" --deny-warnings
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Unit and component tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  # End-to-end tests (e2e/) need the API and Postgres; they run locally for now:
+  #   docker compose up -d && cd frontend && npm run e2e
