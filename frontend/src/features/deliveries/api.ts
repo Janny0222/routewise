@@ -16,7 +16,7 @@ import type {
 
 export type DeliveryFilters = {
   q?: string
-  status?: DeliveryStatus | ''
+  status?: DeliveryStatus | DeliveryStatus[] | ''
   location_status?: LocationStatus | ''
   page?: number
   page_size?: number
@@ -30,15 +30,16 @@ export const deliveryKeys = {
   summary: (ws: string) => ['workspaces', ws, 'deliveries', 'summary'] as const,
 }
 
-function params(f: DeliveryFilters): Record<string, string | number> {
-  const out: Record<string, string | number> = {}
+function params(f: DeliveryFilters): Record<string, string | number | string[]> {
+  const out: Record<string, string | number | string[]> = {}
   for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') out[k] = v
   return out
 }
 
 export const deliveriesApi = {
   list: async (ws: string, f: DeliveryFilters) =>
-    (await api.get<DeliveryPage>(base(ws), { params: params(f) })).data,
+    // Repeated keys (status=pending&status=planned), which is what FastAPI reads as a list.
+    (await api.get<DeliveryPage>(base(ws), { params: params(f), paramsSerializer: { indexes: null } })).data,
   summary: async (ws: string) => (await api.get<DeliverySummary>(`${base(ws)}/summary`)).data,
   create: async (ws: string, input: DeliveryInput) => (await api.post<Delivery>(base(ws), input)).data,
   update: async (ws: string, id: string, input: DeliveryUpdate) =>

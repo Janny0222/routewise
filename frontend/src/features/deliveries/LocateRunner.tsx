@@ -22,7 +22,12 @@ export function LocateRunner({ pendingCount }: { pendingCount: number }) {
 
   const run = async () => {
     stop.current = false
-    const page = await deliveriesApi.list(workspace.id, { location_status: 'pending', page_size: 100 })
+    // Only deliveries that can still be planned; cancelled ones never spend lookups.
+    const page = await deliveriesApi.list(workspace.id, {
+      location_status: 'pending',
+      status: ['pending', 'planned'],
+      page_size: 100,
+    })
     const items = page.items
     let state: Progress = { done: 0, located: 0, total: items.length, error: null, running: true }
     setProgress(state)

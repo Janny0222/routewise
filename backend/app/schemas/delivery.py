@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, model_validator
 
 from app.domain import DeliveryStatus, GeoSource, LocationStatus, Priority
-from app.schemas.common import ORMModel
+from app.schemas.common import ORMModel, PatchModel
 from app.schemas.fleet import Address, CoordinatesMixin, Lat, Lng, Name, Phone
 
 Reference = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
@@ -41,7 +41,11 @@ class DeliveryIn(CoordinatesMixin):
         return self
 
 
-class DeliveryUpdate(CoordinatesMixin):
+class DeliveryUpdate(CoordinatesMixin, PatchModel):
+    NULLABLE = frozenset(
+        {"lat", "lng", "contact_phone", "volume_m3", "window_start", "window_end", "notes"}
+    )
+
     reference: Reference | None = None
     customer_name: Name | None = None
     address: Address | None = None

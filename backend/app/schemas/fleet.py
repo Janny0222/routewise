@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from app.domain import DriverStatus, FuelType, GeoSource, VehicleStatus, VehicleType
-from app.schemas.common import ORMModel
+from app.schemas.common import ORMModel, PatchModel
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Address = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
@@ -41,7 +41,9 @@ class WarehouseIn(CoordinatesMixin):
     closes_at: time | None = None
 
 
-class WarehouseUpdate(CoordinatesMixin):
+class WarehouseUpdate(CoordinatesMixin, PatchModel):
+    NULLABLE = frozenset({"lat", "lng", "opens_at", "closes_at"})
+
     name: Name | None = None
     address: Address | None = None
     opens_at: time | None = None
@@ -73,7 +75,9 @@ class DriverIn(BaseModel):
     notes: Annotated[str, StringConstraints(max_length=1000)] | None = None
 
 
-class DriverUpdate(BaseModel):
+class DriverUpdate(PatchModel):
+    NULLABLE = frozenset({"phone", "shift_start", "shift_end", "notes"})
+
     name: Name | None = None
     phone: Phone | None = None
     status: DriverStatus | None = None
@@ -113,7 +117,19 @@ class VehicleIn(BaseModel):
     driver_id: UUID | None = None
 
 
-class VehicleUpdate(BaseModel):
+class VehicleUpdate(PatchModel):
+    NULLABLE = frozenset(
+        {
+            "plate_number",
+            "capacity_m3",
+            "max_stops",
+            "max_route_minutes",
+            "shift_start",
+            "shift_end",
+            "driver_id",
+        }
+    )
+
     name: Name | None = None
     code: Code | None = None
     plate_number: Plate | None = None

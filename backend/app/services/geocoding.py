@@ -17,13 +17,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.errors import AppError
+from app.core.errors import AppError, conflict
 from app.db.base import new_id
 from app.domain import GeoSource, LocationStatus
 from app.integrations.geocoding.base import GeocodeCandidate, GeocodingProvider, ProviderError
 from app.models import ApiUsageDaily, Delivery, GeocodingCache
 from app.services.context import WorkspaceContext
-from app.services.deliveries import get_delivery
+from app.services.deliveries import ensure_editable, get_delivery
 
 ENDPOINT = "search"
 _RESULT_LIMIT = 5
@@ -67,15 +67,16 @@ class GeocodingGateway:
         )
         await self.db.execute(stmt)
 
-    async def _used_today(self, today: date) -> int:
-        total = await self.db.scalar(
-            select(func.coalesce(func.sum(ApiUsageDaily.requests), 0)).where(
-                ApiUsageDaily.provider == self.provider.name,
-                ApiUsageDaily.endpoint == ENDPOINT,
-                ApiUsageDaily.day == today,
-            )
+    async def _used_today(self, today: date, workspace_id: UUID | None = None) -> int:
+        """Provider calls made today: app-wide, or by one workspace."""
+        stmt = select(func.coalesce(func.sum(ApiUsageDaily.requests), 0)).where(
+            ApiUsageDaily.provider == self.provider.name,
+            ApiUsageDaily.endpoint == ENDPOINT,
+            ApiUsageDaily.day == today,
         )
-        return int(total or 0)
+        if workspace_id is not None:
+            stmt = stmt.where(ApiUsageDaily.workspace_id == workspace_id)
+        return int(await self.db.scalar(stmt) or 0)
 
     async def _call(self, query: str) -> list[GeocodeCandidate]:
         for attempt in (1, 2):
@@ -110,7 +111,11 @@ class GeocodingGateway:
             await self.db.commit()
             return GeocodeResult([GeocodeCandidate.from_json(c) for c in cached.results], True)
 
-        if await self._used_today(now.date()) >= self.settings.geocode_daily_budget:
+        workspace_used = await self._used_today(now.date(), workspace_id)
+        if (
+            workspace_used >= self.settings.geocode_workspace_daily_budget
+            or await self._used_today(now.date()) >= self.settings.geocode_daily_budget
+        ):
             raise AppError(
                 503,
                 "GEOCODING_BUDGET_EXHAUSTED",
@@ -163,6 +168,12 @@ async def locate_delivery(
     """Geocode a delivery's address. Applies the top result only when it is precise;
     otherwise a person must choose a candidate or pin the map (never a silent guess)."""
     delivery = await get_delivery(db, ctx.workspace.id, delivery_id)
+    ensure_editable(delivery)
+    if delivery.location_status == LocationStatus.VERIFIED:
+        # A confirmed location (often a person's pin) is never second-guessed.
+        raise conflict(
+            "DELIVERY_ALREADY_LOCATED", "This delivery is already located. Edit the pin instead."
+        )
     result = await gateway.search(ctx.workspace.id, delivery.address)
     candidates = result.candidates
     top = candidates[0] if candidates else None

@@ -94,6 +94,7 @@ describe('DeliveriesPage', () => {
   it('locates addresses one at a time and stops cleanly when the daily limit is reached', async () => {
     const second = delivery({ id: 'del-9', reference: 'MS-1009' })
     let calls = 0
+    let listUrl = null as URL | null
     server.use(
       http.post(apiUrl(`${base}/:id/locate`), ({ params }) => {
         calls += 1
@@ -107,12 +108,21 @@ describe('DeliveriesPage', () => {
       }),
     )
     const { user } = setup({ items: [pending, second, second] })
+    server.use(
+      http.get(apiUrl(base), ({ request }) => {
+        const u = new URL(request.url)
+        if (u.searchParams.get('location_status') === 'pending') listUrl = u
+        return HttpResponse.json({ items: [pending, second, second], page: 1, page_size: 100, total: 3 })
+      }),
+    )
 
     await user.click(await screen.findByRole('button', { name: /Locate addresses/ }))
 
     expect(await screen.findByText("Today's address lookup limit is used up.")).toBeInTheDocument()
     expect(screen.getByText('Located 1 of 3')).toBeInTheDocument()
     expect(calls).toBe(2)
+    // Cancelled or delivered orders are never sent for lookup.
+    expect(listUrl?.searchParams.getAll('status')).toEqual(['pending', 'planned'])
   })
 
   it('lets a person choose among candidates for a delivery that needs review', async () => {

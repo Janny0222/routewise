@@ -19,7 +19,8 @@ class GeocodeCandidate:
     @property
     def confident(self) -> bool:
         """Precise enough to place a delivery without a person checking it."""
-        return self.precision in ("address", "street") and self.confidence >= 0.8
+        # Street-level hits are the middle of a (possibly long) road: a person decides.
+        return self.precision == "address" and self.confidence >= 0.9
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)

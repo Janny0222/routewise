@@ -29,8 +29,9 @@ class CandidateOut(BaseModel):
 
 
 class GeocodeOut(BaseModel):
+    # No "cached" flag: the cache is shared, so it would reveal what other
+    # workspaces have looked up.
     candidates: list[CandidateOut]
-    cached: bool
 
 
 class LocateOut(BaseModel):
@@ -67,7 +68,7 @@ def _candidates(items: list[Any]) -> list[CandidateOut]:
 @router.post("/geocode", response_model=GeocodeOut, dependencies=[Depends(_limit)])
 async def geocode(data: GeocodeIn, ctx: GeocodeCtx, gateway: GatewayDep) -> GeocodeOut:
     result = await gateway.search(ctx.workspace.id, data.query)
-    return GeocodeOut(candidates=_candidates(result.candidates), cached=result.cached)
+    return GeocodeOut(candidates=_candidates(result.candidates))
 
 
 @router.post(

@@ -903,8 +903,6 @@ export interface components {
         };
         /** GeocodeOut */
         GeocodeOut: {
-            /** Cached */
-            cached: boolean;
             /** Candidates */
             candidates: components["schemas"]["CandidateOut"][];
         };

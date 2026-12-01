@@ -199,7 +199,7 @@ async def summary(db: AsyncSession, workspace_id: UUID) -> dict[str, Any]:
     }
 
 
-def _ensure_editable(delivery: Delivery) -> None:
+def ensure_editable(delivery: Delivery) -> None:
     if delivery.status not in EDITABLE_DELIVERY_STATUSES:
         raise conflict(
             "DELIVERY_LOCKED",
@@ -211,7 +211,7 @@ async def update_delivery(
     db: AsyncSession, ctx: WorkspaceContext, delivery_id: UUID, data: DeliveryUpdate
 ) -> Delivery:
     delivery = await get_delivery(db, ctx.workspace.id, delivery_id)
-    _ensure_editable(delivery)
+    ensure_editable(delivery)
     changes = data.model_dump(exclude_unset=True)
 
     start = changes.get("window_start", delivery.window_start)
@@ -221,13 +221,16 @@ async def update_delivery(
 
     coords_given = "lat" in changes
     lat, lng = changes.pop("lat", None), changes.pop("lng", None)
+    # Only a *different* address invalidates the location. Forms resend the address
+    # with every save; that must not throw away a pin a person placed.
+    address_changed = "address" in changes and changes["address"] != delivery.address
     for field, value in changes.items():
         setattr(delivery, field, value)
     if coords_given:
         for field, value in locate_fields(lat, lng, GeoSource.MANUAL).items():
             setattr(delivery, field, value)
         delivery.geocode_label = None
-    elif "address" in changes:
+    elif address_changed:
         # A new address invalidates the old coordinates; never keep a stale pin.
         delivery.lat = delivery.lng = None
         delivery.location_status = LocationStatus.PENDING
@@ -242,7 +245,7 @@ async def set_location(
     db: AsyncSession, ctx: WorkspaceContext, delivery_id: UUID, data: LocationIn
 ) -> Delivery:
     delivery = await get_delivery(db, ctx.workspace.id, delivery_id)
-    _ensure_editable(delivery)
+    ensure_editable(delivery)
     delivery.lat, delivery.lng = data.lat, data.lng
     delivery.location_status = LocationStatus.VERIFIED
     delivery.geocode_source = data.source

@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
@@ -81,33 +82,50 @@ def _decode(content: bytes) -> str:
         ) from exc
 
 
-def read_rows(content: bytes) -> list[tuple[int, dict[str, str]]]:
+def read_rows(content: bytes) -> list[tuple[int, dict[str, str], str | None]]:
+    """Rows as (line number, values by column, layout problem or None)."""
     reader = csv.DictReader(io.StringIO(_decode(content)))
-    headers = {(h or "").strip().lower() for h in (reader.fieldnames or [])}
-    missing = REQUIRED - headers
-    if missing:
+    try:
+        headers = {(h or "").strip().lower() for h in (reader.fieldnames or [])}
+        missing = REQUIRED - headers
+        if missing:
+            raise AppError(
+                422,
+                "CSV_INVALID",
+                f"The file is missing these columns: {', '.join(sorted(missing))}. "
+                "Start from the template.",
+            )
+        rows: list[tuple[int, dict[str, str], str | None]] = []
+        for record in reader:
+            values = {
+                (k or "").strip().lower(): (v or "").strip()
+                for k, v in record.items()
+                if k is not None and isinstance(v, str)
+            }
+            if not any(values.values()):
+                continue  # blank line
+            layout = None
+            if record.get(None):
+                # More values than header columns: usually an unquoted comma.
+                layout = (
+                    "This row has more values than the header has columns. Put quotes around "
+                    "values that contain commas."
+                )
+            rows.append((reader.line_num, {c: values.get(c, "") for c in COLUMNS}, layout))
+            if len(rows) > MAX_ROWS:
+                raise AppError(
+                    422,
+                    "CSV_TOO_LARGE",
+                    f"The file has more than {MAX_ROWS} rows. Split it and try again.",
+                )
+    except csv.Error as exc:
+        # Malformed quoting, a cell over the csv module's 128 KB limit, etc.
         raise AppError(
             422,
             "CSV_INVALID",
-            f"The file is missing these columns: {', '.join(sorted(missing))}. "
+            f"The file couldn't be read as CSV near line {reader.line_num}. "
             "Start from the template.",
-        )
-    rows: list[tuple[int, dict[str, str]]] = []
-    for record in reader:
-        values = {
-            (k or "").strip().lower(): (v or "").strip()
-            for k, v in record.items()
-            if k is not None and isinstance(v, str)
-        }
-        if not any(values.values()):
-            continue  # blank line
-        rows.append((reader.line_num, {c: values.get(c, "") for c in COLUMNS}))
-        if len(rows) > MAX_ROWS:
-            raise AppError(
-                422,
-                "CSV_TOO_LARGE",
-                f"The file has more than {MAX_ROWS} rows. Split it and try again.",
-            )
+        ) from exc
     return rows
 
 
@@ -167,12 +185,19 @@ async def validate(db: AsyncSession, ctx: WorkspaceContext, content: bytes) -> l
     tz = ZoneInfo(ctx.workspace.timezone)
     results: list[RowResult] = []
     seen: set[str] = set()
-    for line, values in read_rows(content):
+    for line, values, layout in read_rows(content):
         result = RowResult(row=line, values=values)
+        if layout:
+            result.errors["row"] = layout
+        for column, value in values.items():
+            if "\x00" in value:  # NUL bytes break Postgres text columns
+                result.errors.setdefault(
+                    column, "Contains an invalid character. Re-save the file as CSV UTF-8."
+                )
         try:
             result.parsed = DeliveryIn.model_validate(_payload(values, tz))
         except ValidationError as exc:
-            result.errors = _errors(exc)
+            result.errors = {**result.errors, **_errors(exc)}
             # Field errors stop pydantic before cross-field checks; report those too.
             result.errors.update(_cross_field_errors(values, tz, result.errors))
         ref = values["reference"]
@@ -228,5 +253,14 @@ async def import_rows(db: AsyncSession, ctx: WorkspaceContext, results: list[Row
             resource_type="delivery",
             details={"created": created},
         )
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        # Someone created one of these references after the file was checked.
+        await db.rollback()
+        raise AppError(
+            409,
+            "CSV_CONFLICT",
+            "Some references were taken while importing. Check the file again and re-import.",
+        ) from exc
     return created

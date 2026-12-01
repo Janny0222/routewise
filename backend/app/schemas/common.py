@@ -1,6 +1,6 @@
-from typing import Annotated
+from typing import Annotated, ClassVar, Self
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, model_validator
 
 
 def _normalize_email(value: str) -> str:
@@ -25,3 +25,18 @@ class Page[T](BaseModel):
     page: int
     page_size: int
     total: int
+
+
+class PatchModel(BaseModel):
+    """Base for PATCH bodies. Omitted fields are left alone; `null` is accepted only
+    for fields listed in NULLABLE (it means "clear this"). Anything else gets a 422
+    instead of reaching a NOT NULL column."""
+
+    NULLABLE: ClassVar[frozenset[str]] = frozenset()
+
+    @model_validator(mode="after")
+    def _no_null_for_required(self) -> Self:
+        for name in self.model_fields_set:
+            if getattr(self, name) is None and name not in self.NULLABLE:
+                raise ValueError(f"{name.replace('_', ' ').capitalize()} can't be empty.")
+        return self

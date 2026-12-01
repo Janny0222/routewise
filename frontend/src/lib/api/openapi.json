@@ -982,10 +982,6 @@
       },
       "GeocodeOut": {
         "properties": {
-          "cached": {
-            "title": "Cached",
-            "type": "boolean"
-          },
           "candidates": {
             "items": {
               "$ref": "#/components/schemas/CandidateOut"
@@ -995,8 +991,7 @@
           }
         },
         "required": [
-          "candidates",
-          "cached"
+          "candidates"
         ],
         "title": "GeocodeOut",
         "type": "object"

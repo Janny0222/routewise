@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     nominatim_user_agent: str = "RouteWise/0.1 (portfolio demo)"
     geocode_country: str = "ph"
     geocode_daily_budget: int = Field(default=500, ge=0)
+    # Each workspace's share of the day, so one busy team can't use up everyone's lookups.
+    geocode_workspace_daily_budget: int = Field(default=200, ge=0)
     geocode_cache_days: int = Field(default=30, ge=1, le=365)
     geocode_requests_per_min: int = Field(default=60, ge=1)
 

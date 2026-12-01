@@ -44,7 +44,7 @@ async def test_search_returns_candidates(client: AsyncClient, ws: str) -> None:
     assert response.status_code == 200
     assert body["candidates"][0]["label"].startswith("SM Megamall")
     assert body["candidates"][0]["precision"] == "address"
-    assert body["cached"] is False
+    assert "cached" not in body  # shared cache must not leak other workspaces' lookups
 
 
 async def test_confident_match_verifies_delivery(client: AsyncClient, ws: str) -> None:

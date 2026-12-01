@@ -118,6 +118,7 @@ export function LocationPicker({
           className="h-64 w-full overflow-hidden rounded-lg border"
         />
       </Suspense>
+      <CoordinateEntry onPlace={(p) => onChange({ ...p, label: null, source: 'manual' })} />
       <p className="text-muted-foreground text-sm" aria-live="polite">
         {value ? (
           <>
@@ -129,5 +130,59 @@ export function LocationPicker({
         )}
       </p>
     </div>
+  )
+}
+
+/**
+ * The map needs a pointer. This is the equivalent for keyboard and screen-reader
+ * users (and for anyone who already has coordinates, e.g. from Google Maps).
+ */
+function CoordinateEntry({ onPlace }: { onPlace: (point: LatLng) => void }) {
+  const [open, setOpen] = useState(false)
+  const [lat, setLat] = useState('')
+  const [lng, setLng] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  if (!open) {
+    return (
+      <Button type="button" variant="link" className="h-auto justify-start p-0" onClick={() => setOpen(true)}>
+        Enter coordinates instead
+      </Button>
+    )
+  }
+
+  const place = () => {
+    const la = Number(lat)
+    const ln = Number(lng)
+    if (lat.trim() === '' || !Number.isFinite(la) || la < -90 || la > 90) {
+      setError('Latitude must be between -90 and 90.')
+      return
+    }
+    if (lng.trim() === '' || !Number.isFinite(ln) || ln < -180 || ln > 180) {
+      setError('Longitude must be between -180 and 180.')
+      return
+    }
+    setError(null)
+    onPlace({ lat: la, lng: ln })
+  }
+
+  return (
+    <fieldset className="grid gap-2 rounded-lg border p-3">
+      <legend className="px-1 text-sm font-medium">Coordinates</legend>
+      <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+        <div className="grid gap-1">
+          <Label htmlFor="coord-lat">Latitude</Label>
+          <Input id="coord-lat" inputMode="decimal" placeholder="14.5866" value={lat} onChange={(e) => setLat(e.target.value)} />
+        </div>
+        <div className="grid gap-1">
+          <Label htmlFor="coord-lng">Longitude</Label>
+          <Input id="coord-lng" inputMode="decimal" placeholder="121.0614" value={lng} onChange={(e) => setLng(e.target.value)} />
+        </div>
+        <Button type="button" variant="outline" onClick={place}>
+          Place pin
+        </Button>
+      </div>
+      {error && <p className="text-destructive text-sm">{error}</p>}
+    </fieldset>
   )
 }
