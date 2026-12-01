@@ -44,6 +44,7 @@ def settings() -> Settings:
         # call the live API and spend its quota.
         _env_file=None,
         router="estimate",
+        worker_enabled=False,
         ors_api_key=None,
         env="test",
         database_url=TEST_DATABASE_URL,

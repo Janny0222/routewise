@@ -7,49 +7,16 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import new_id
-from app.integrations.routing.base import LngLat, Matrix, RouteGeometry
+from app.integrations.routing.base import LngLat, RouteGeometry
 from app.models import ApiUsageDaily
 from tests.conftest import create_workspace, csrf_headers, make_client, register
+from tests.fakes import FakeRoadRouter
 
 STOPS = {
     "MS-1": (14.5850, 121.0567),
     "MS-2": (14.6531, 121.0336),
     "MS-3": (14.5509, 121.0509),
 }
-
-
-class FakeRoadRouter:
-    """A non-estimated provider that records calls; pairs listed in `unreachable` are None."""
-
-    name = "fake-road"
-    estimated = False
-
-    def __init__(self, unreachable: set[tuple[int, int]] | None = None) -> None:
-        self.matrix_calls: list[int] = []
-        self.unreachable = unreachable or set()
-
-    async def matrix(self, points: list[LngLat]) -> Matrix:
-        self.matrix_calls.append(len(points))
-        n = len(points)
-        dist: list[list[int | None]] = [
-            [
-                None if (i, j) in self.unreachable else (0 if i == j else 1000 * (i + j))
-                for j in range(n)
-            ]
-            for i in range(n)
-        ]
-        dur: list[list[int | None]] = [
-            [None if v is None else v // 10 for v in row] for row in dist
-        ]
-        return Matrix(distances_m=dist, durations_s=dur, estimated=False)
-
-    async def route(self, waypoints: list[LngLat]) -> RouteGeometry:
-        return RouteGeometry(
-            coordinates=[p.as_tuple() for p in waypoints],
-            distance_m=1234,
-            duration_s=321,
-            estimated=False,
-        )
 
 
 @pytest.fixture

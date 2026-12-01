@@ -71,6 +71,13 @@ class Settings(BaseSettings):
     # Optimization caps (architecture doc §A demo limits): 30 stops → ≤ 32 matrix points.
     max_stops_per_optimization: int = Field(default=30, ge=1, le=30)
     max_vehicles_per_optimization: int = Field(default=5, ge=1, le=20)
+    # Background optimization worker (architecture doc §C). Off in tests, which drive
+    # run_one_job directly.
+    worker_enabled: bool = True
+    solver_max_time_limit_s: int = Field(default=30, ge=1, le=120)
+    job_lease_s: int = Field(default=60, ge=5)
+    job_heartbeat_s: float = Field(default=10.0, gt=0)
+    job_poll_s: float = Field(default=1.0, gt=0)
     routing_matrix_daily_budget: int = Field(default=250, ge=0)
     routing_matrix_workspace_daily_budget: int = Field(default=100, ge=0)
     routing_directions_daily_budget: int = Field(default=1000, ge=0)

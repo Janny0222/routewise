@@ -80,7 +80,7 @@ async def load_vehicles(
     return ordered
 
 
-async def _check_selection(
+async def check_selection(
     db: AsyncSession,
     ctx: WorkspaceContext,
     settings: Settings,
@@ -217,9 +217,7 @@ def _log(db: AsyncSession, ctx: WorkspaceContext, action: str, plan_id: UUID) ->
 async def create_plan(
     db: AsyncSession, ctx: WorkspaceContext, settings: Settings, data: PlanIn
 ) -> RoutePlan:
-    await _check_selection(
-        db, ctx, settings, data.warehouse_id, data.delivery_ids, data.vehicle_ids
-    )
+    await check_selection(db, ctx, settings, data.warehouse_id, data.delivery_ids, data.vehicle_ids)
     plan = RoutePlan(
         workspace_id=ctx.workspace.id,
         name=data.name,
@@ -265,7 +263,7 @@ async def update_plan(
         or new_drops != plan.allow_drops
     )
     if changed:
-        await _check_selection(db, ctx, settings, new_depot, new_deliveries, new_vehicles)
+        await check_selection(db, ctx, settings, new_depot, new_deliveries, new_vehicles)
         await _replace_selection(db, plan, new_deliveries, new_vehicles)
         plan.warehouse_id = new_depot
         plan.allow_drops = new_drops
@@ -322,13 +320,10 @@ async def get_results(db: AsyncSession, plan: RoutePlan) -> ResultsOut:
         await db.scalars(select(UnassignedDelivery).where(UnassignedDelivery.job_id == job.id))
     )
     delivery_ids = {s.delivery_id for s in stops} | {u.delivery_id for u in unassigned}
-    references = dict(
-        (
-            await db.execute(
-                select(Delivery.id, Delivery.reference).where(Delivery.id.in_(delivery_ids))
-            )
-        ).tuples()
+    rows = await db.execute(
+        select(Delivery.id, Delivery.reference).where(Delivery.id.in_(delivery_ids))
     )
+    references = {delivery_id: reference for delivery_id, reference in rows}
     vehicles = {
         v.id: v
         for v in await db.scalars(

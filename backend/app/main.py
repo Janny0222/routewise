@@ -26,7 +26,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = build_engine(settings)
         app.state.engine = engine
         app.state.sessionmaker = build_sessionmaker(engine)
+        worker = None
+        if settings.worker_enabled:
+            # Imported here so the API process never loads OR-Tools itself.
+            from app.worker import start_worker, stop_worker
+
+            worker = start_worker()
         yield
+        if worker is not None:
+            stop_worker(*worker)
         await engine.dispose()
         for provider in (app.state.geocoder, app.state.router):
             client = getattr(provider, "_client", None)

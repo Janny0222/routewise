@@ -1,0 +1,540 @@
+"""Background optimization jobs (architecture doc §C): a Postgres-backed queue.
+
+submit → `queued` (idempotency key; one active job per plan). A worker claims with
+FOR UPDATE SKIP LOCKED and a lease, then runs the stages
+matrix → solving → geometry → saving. Results are written in one transaction at the
+end, so a crash never leaves a partial plan. A heartbeat renews the lease during the
+solve and carries Cancel requests into the solver. Expired leases are requeued once,
+then failed as WORKER_LOST.
+"""
+
+import asyncio
+import threading
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+import structlog
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from app.core.errors import AppError, conflict, not_found
+from app.db.base import new_id
+from app.domain import (
+    EDITABLE_DELIVERY_STATUSES,
+    GeometrySource,
+    JobStage,
+    JobStatus,
+    LocationStatus,
+    PlanStatus,
+    RouteKind,
+    VehicleStatus,
+)
+from app.integrations.routing.base import LngLat, RoutingProvider
+from app.models import (
+    Delivery,
+    OptimizationJob,
+    OptimizedRoute,
+    RoutePlan,
+    RouteStop,
+    UnassignedDelivery,
+    Vehicle,
+    Warehouse,
+    WorkspaceSettings,
+)
+from app.optimization.baseline import baseline
+from app.optimization.cost import route_cost
+from app.optimization.model import Problem, Route, Solution, Stop, Unassigned
+from app.optimization.model import Vehicle as SolverVehicle
+from app.optimization.solver import solve
+from app.optimization.validator import ResultInvalid, validate
+from app.repositories import activity
+from app.services import route_plans
+from app.services.context import WorkspaceContext
+from app.services.routing import RoutingGateway
+
+log = structlog.get_logger(__name__)
+
+SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
+
+FIX_HINT = "Allow dropping deliveries or add a vehicle."
+MESSAGES = {
+    "INFEASIBLE": "These deliveries don't fit the selected vehicles. " + FIX_HINT,
+    "NO_SOLUTION_FOUND": "No workable routes were found within the time limit. " + FIX_HINT,
+    "RESULT_VALIDATION_FAILED": (
+        "The optimizer's routes failed our safety check, so they weren't saved. Try again."
+    ),
+    "WORKER_LOST": "The optimizer stopped unexpectedly (server restart). Run it again.",
+    "NO_VEHICLES": "None of this plan's vehicles is available any more.",
+    "DEPOT_NOT_LOCATED": "The plan's depot was removed or has no location.",
+    "INTERNAL_ERROR": "Something went wrong while optimizing. Try again.",
+}
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+# --- API side ----------------------------------------------------------------------------
+
+
+async def get_job(db: AsyncSession, ctx: WorkspaceContext, job_id: UUID) -> OptimizationJob:
+    job = await db.scalar(
+        select(OptimizationJob).where(
+            OptimizationJob.id == job_id, OptimizationJob.workspace_id == ctx.workspace.id
+        )
+    )
+    if job is None:
+        raise not_found("Optimization job")
+    return job
+
+
+async def _by_key(db: AsyncSession, workspace_id: UUID, key: str) -> OptimizationJob | None:
+    job: OptimizationJob | None = await db.scalar(
+        select(OptimizationJob).where(
+            OptimizationJob.workspace_id == workspace_id, OptimizationJob.idempotency_key == key
+        )
+    )
+    return job
+
+
+async def submit(
+    db: AsyncSession, ctx: WorkspaceContext, settings: Settings, plan: RoutePlan, key: str
+) -> OptimizationJob:
+    existing = await _by_key(db, ctx.workspace.id, key)
+    if existing is not None:
+        if existing.route_plan_id != plan.id:
+            raise AppError(
+                422, "IDEMPOTENCY_KEY_REUSED", "This request key was used for another plan."
+            )
+        return existing
+    if await route_plans.has_active_job(db, plan.id):
+        raise conflict("JOB_ACTIVE", "This plan is already being optimized.")
+    delivery_ids, vehicle_ids = await route_plans.selection(db, plan)
+    await route_plans.check_selection(
+        db, ctx, settings, plan.warehouse_id, delivery_ids, vehicle_ids
+    )
+    ws_settings = await db.get(WorkspaceSettings, ctx.workspace.id)
+    limit = min(
+        ws_settings.solver_time_limit_s if ws_settings else 10, settings.solver_max_time_limit_s
+    )
+    job = OptimizationJob(
+        workspace_id=ctx.workspace.id,
+        route_plan_id=plan.id,
+        plan_selection_version=plan.selection_version,
+        idempotency_key=key,
+        status=JobStatus.QUEUED,
+        attempts=0,
+        cancel_requested=False,
+        solver_params={
+            "time_limit_s": limit,
+            "allow_drops": plan.allow_drops,
+            "first_solution": "PATH_CHEAPEST_ARC",
+            "metaheuristic": "GUIDED_LOCAL_SEARCH",
+        },
+        created_by=ctx.user.id,
+    )
+    db.add(job)
+    plan.status = PlanStatus.OPTIMIZING
+    try:
+        await db.flush()
+    except IntegrityError:
+        # Lost a race: the same key or another active job landed first.
+        await db.rollback()
+        raced = await _by_key(db, ctx.workspace.id, key)
+        if raced is not None and raced.route_plan_id == plan.id:
+            return raced
+        raise conflict("JOB_ACTIVE", "This plan is already being optimized.") from None
+    activity.record(
+        db,
+        workspace_id=ctx.workspace.id,
+        actor_user_id=ctx.user.id,
+        action="route_plan.optimize",
+        resource_type="route_plan",
+        resource_id=plan.id,
+    )
+    await db.commit()
+    await db.refresh(job)
+    return job
+
+
+async def cancel(db: AsyncSession, job: OptimizationJob) -> OptimizationJob:
+    if job.status == JobStatus.QUEUED:
+        await _finish(db, job, JobStatus.CANCELLED)
+    elif job.status == JobStatus.PROCESSING:
+        job.cancel_requested = True
+    await db.commit()
+    await db.refresh(job)
+    return job
+
+
+# --- worker side -------------------------------------------------------------------------
+
+
+async def _finish(
+    db: AsyncSession,
+    job: OptimizationJob,
+    status: JobStatus,
+    code: str | None = None,
+    message: str | None = None,
+) -> None:
+    job.status = status
+    job.stage = None
+    job.lease_expires_at = None
+    job.finished_at = _now()
+    job.error_code = code
+    job.error_detail = (message or MESSAGES.get(code or "", ""))[:500] or None
+    plan = await db.get(RoutePlan, job.route_plan_id)
+    if plan is not None:
+        if status == JobStatus.COMPLETED:
+            plan.status = PlanStatus.READY
+        else:
+            earlier = await route_plans.latest_completed_job(db, plan.id)
+            plan.status = PlanStatus.READY if earlier is not None else PlanStatus.DRAFT
+
+
+async def recover_expired(db: AsyncSession) -> None:
+    """Requeue jobs whose worker vanished (lease expired) once; then fail them."""
+    expired = await db.scalars(
+        select(OptimizationJob)
+        .where(
+            OptimizationJob.status == JobStatus.PROCESSING,
+            OptimizationJob.lease_expires_at < _now(),
+        )
+        .with_for_update(skip_locked=True)
+    )
+    for job in list(expired):
+        if job.attempts < 2:
+            job.status = JobStatus.QUEUED
+            job.stage = None
+            job.lease_expires_at = None
+            log.warning("optimization.requeued", job_id=str(job.id), attempts=job.attempts)
+        else:
+            await _finish(db, job, JobStatus.FAILED, "WORKER_LOST")
+            log.error("optimization.worker_lost", job_id=str(job.id))
+    await db.commit()
+
+
+async def claim(db: AsyncSession, settings: Settings) -> OptimizationJob | None:
+    job = await db.scalar(
+        select(OptimizationJob)
+        .where(OptimizationJob.status == JobStatus.QUEUED)
+        .order_by(OptimizationJob.created_at, OptimizationJob.id)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+    )
+    if job is None:
+        return None
+    job.status = JobStatus.PROCESSING
+    job.attempts += 1
+    job.started_at = job.started_at or _now()
+    job.lease_expires_at = _now() + timedelta(seconds=settings.job_lease_s)
+    await db.commit()
+    return job
+
+
+async def run_one_job(
+    sessions: SessionFactory, router: RoutingProvider, settings: Settings
+) -> UUID | None:
+    """Claim and fully process at most one queued job. Returns its id, or None."""
+    async with sessions() as db:
+        job = await claim(db, settings)
+        if job is None:
+            return None
+        job_id = job.id
+    log.info("optimization.claimed", job_id=str(job_id))
+    try:
+        await _process(sessions, router, settings, job_id)
+    except Exception:
+        log.exception("optimization.crashed", job_id=str(job_id))
+        async with sessions() as db:
+            await db.rollback()
+            crashed = await db.get(OptimizationJob, job_id)
+            if crashed is not None and crashed.status == JobStatus.PROCESSING:
+                await _finish(db, crashed, JobStatus.FAILED, "INTERNAL_ERROR")
+                await db.commit()
+    return job_id
+
+
+async def _heartbeat(
+    sessions: SessionFactory,
+    job_id: UUID,
+    settings: Settings,
+    cancel: threading.Event,
+    stop: asyncio.Event,
+) -> None:
+    """Renew the lease now and every few seconds; pass Cancel requests to the solver."""
+    while True:
+        async with sessions() as db:
+            requested = await db.scalar(
+                update(OptimizationJob)
+                .where(OptimizationJob.id == job_id)
+                .values(lease_expires_at=_now() + timedelta(seconds=settings.job_lease_s))
+                .returning(OptimizationJob.cancel_requested)
+            )
+            await db.commit()
+        if requested:
+            cancel.set()
+        try:
+            await asyncio.wait_for(stop.wait(), settings.job_heartbeat_s)
+            return
+        except TimeoutError:
+            continue
+
+
+async def _set_stage(db: AsyncSession, job: OptimizationJob, stage: JobStage) -> None:
+    job.stage = stage
+    await db.commit()
+
+
+def _plannable(d: Delivery | None) -> bool:
+    return (
+        d is not None
+        and d.deleted_at is None
+        and d.status in EDITABLE_DELIVERY_STATUSES
+        and d.location_status == LocationStatus.VERIFIED
+        and d.lat is not None
+        and d.lng is not None
+    )
+
+
+def _line(points: list[LngLat]) -> dict[str, Any]:
+    return {"type": "LineString", "coordinates": [list(p.as_tuple()) for p in points]}
+
+
+async def _process(
+    sessions: SessionFactory, router: RoutingProvider, settings: Settings, job_id: UUID
+) -> None:
+    async with sessions() as db:
+        job = await db.get(OptimizationJob, job_id)
+        plan = await db.get(RoutePlan, job.route_plan_id) if job else None
+        if job is None or plan is None:
+            raise RuntimeError(f"job {job_id} or its plan disappeared")
+        ws = job.workspace_id
+
+        # Re-load and re-check everything: the world may have changed since submit.
+        delivery_ids, vehicle_ids = await route_plans.selection(db, plan)
+        depot = await db.get(Warehouse, plan.warehouse_id)
+        if depot is None or depot.deleted_at is not None or depot.lat is None or depot.lng is None:
+            await _finish(db, job, JobStatus.FAILED, "DEPOT_NOT_LOCATED")
+            await db.commit()
+            return
+        rows = {
+            d.id: d for d in await db.scalars(select(Delivery).where(Delivery.id.in_(delivery_ids)))
+        }
+        active = [rows[i] for i in delivery_ids if _plannable(rows.get(i))]
+        gone = [
+            Unassigned(str(i), "NO_LONGER_PLANNABLE")
+            for i in delivery_ids
+            if not _plannable(rows.get(i))
+        ]
+        vrows = {
+            v.id: v for v in await db.scalars(select(Vehicle).where(Vehicle.id.in_(vehicle_ids)))
+        }
+        vehicles = [
+            vrows[i]
+            for i in vehicle_ids
+            if i in vrows
+            and vrows[i].deleted_at is None
+            and vrows[i].status == VehicleStatus.AVAILABLE
+        ]
+        if not vehicles:
+            await _finish(db, job, JobStatus.FAILED, "NO_VEHICLES")
+            await db.commit()
+            return
+
+        # --- matrix
+        await _set_stage(db, job, JobStage.MATRIX)
+        depot_point = LngLat(depot.lng, depot.lat)
+        points = [depot_point] + [LngLat(d.lng or 0.0, d.lat or 0.0) for d in active]
+        gateway = RoutingGateway(db, router, settings)
+        if active:
+            try:
+                matrix = await gateway.matrix(ws, points)
+            except AppError as exc:
+                await _finish(db, job, JobStatus.FAILED, exc.code, exc.message)
+                await db.commit()
+                return
+            distance_m, duration_s = matrix.distances_m, matrix.durations_s
+        else:
+            distance_m, duration_s = [[0]], [[0]]
+
+        problem = Problem(
+            stops=[
+                Stop(
+                    id=str(d.id),
+                    demand_g=int(d.weight_kg * 1000),
+                    service_s=d.service_minutes * 60,
+                    priority=d.priority.value,
+                )
+                for d in active
+            ],
+            vehicles=[
+                SolverVehicle(
+                    id=str(v.id), capacity_g=int(v.capacity_kg * 1000), max_stops=v.max_stops
+                )
+                for v in vehicles
+            ],
+            distance_m=distance_m,
+            duration_s=duration_s,
+            allow_drops=plan.allow_drops,
+            time_limit_s=int(job.solver_params.get("time_limit_s", 10)),
+        )
+
+        # --- solving (in a thread, so the heartbeat keeps the lease alive)
+        await _set_stage(db, job, JobStage.SOLVING)
+        cancel_flag = threading.Event()
+        stop = asyncio.Event()
+        beat = asyncio.create_task(_heartbeat(sessions, job_id, settings, cancel_flag, stop))
+        try:
+            solution: Solution = await asyncio.to_thread(solve, problem, cancel_flag.is_set)
+        finally:
+            stop.set()
+            await beat
+        await db.refresh(job)
+        if cancel_flag.is_set() or job.cancel_requested or solution.status == "CANCELLED":
+            await _finish(db, job, JobStatus.CANCELLED)
+            await db.commit()
+            return
+        if solution.status != "SOLVED":
+            await _finish(db, job, JobStatus.FAILED, solution.status)
+            await db.commit()
+            return
+        base = baseline(problem)
+        try:
+            validate(problem, solution)
+            validate(problem, base)
+        except ResultInvalid as exc:
+            log.error("optimization.invalid_result", job_id=str(job_id), problem=str(exc))
+            await _finish(db, job, JobStatus.FAILED, "RESULT_VALIDATION_FAILED")
+            await db.commit()
+            return
+
+        # --- geometry (road lines for optimized routes; labeled straight lines otherwise)
+        await _set_stage(db, job, JobStage.GEOMETRY)
+        by_id = {str(d.id): d for d in active}
+        geometries: list[tuple[dict[str, Any], GeometrySource]] = []
+        for route in solution.routes:
+            waypoints = (
+                [depot_point]
+                + [LngLat(by_id[s].lng or 0.0, by_id[s].lat or 0.0) for s in route.stop_ids]
+                + [depot_point]
+            )
+            try:
+                geo = await gateway.route(ws, waypoints)
+                source = (
+                    GeometrySource.STRAIGHT_LINE_ESTIMATE if geo.estimated else GeometrySource.ROAD
+                )
+                geometries.append(
+                    (
+                        {"type": "LineString", "coordinates": [list(c) for c in geo.coordinates]},
+                        source,
+                    )
+                )
+            except AppError as exc:
+                log.warning("optimization.geometry_fallback", job_id=str(job_id), code=exc.code)
+                geometries.append((_line(waypoints), GeometrySource.STRAIGHT_LINE_ESTIMATE))
+
+        # --- saving: everything in one transaction
+        await db.refresh(job)
+        if job.cancel_requested:
+            await _finish(db, job, JobStatus.CANCELLED)
+            await db.commit()
+            return
+        job.stage = JobStage.SAVING
+        costs = await db.get(WorkspaceSettings, ws)
+        index = {s.id: i + 1 for i, s in enumerate(problem.stops)}
+        demand = {s.id: s.demand_g for s in problem.stops}
+        vehicle_rows = {str(v.id): v for v in vehicles}
+        vehicle_order = {str(v.id): n for n, v in enumerate(vehicles)}
+
+        def save_route(
+            route: Route, kind: RouteKind, geometry: dict[str, Any], source: GeometrySource
+        ) -> None:
+            vehicle = vehicle_rows[route.vehicle_id]
+            cost = route_cost(
+                route.distance_m,
+                route.drive_s,
+                route.service_s,
+                vehicle.km_per_liter,
+                costs.fuel_price_per_l if costs else Decimal(0),
+                costs.maint_cost_per_km if costs else Decimal(0),
+                costs.driver_hourly_cost if costs else Decimal(0),
+            )
+            row = OptimizedRoute(
+                id=new_id(),
+                workspace_id=ws,
+                job_id=job_id,
+                vehicle_id=vehicle.id,
+                kind=kind,
+                seq=vehicle_order[route.vehicle_id],
+                distance_m=route.distance_m,
+                drive_s=route.drive_s,
+                service_s=route.service_s,
+                load_g=route.load_g,
+                fuel_ml=cost.fuel_ml,
+                cost_centavos=cost.cost_centavos,
+                geometry=geometry,
+                geometry_source=source,
+            )
+            db.add(row)
+            previous, load = 0, 0
+            for seq, stop_id in enumerate(route.stop_ids):
+                node = index[stop_id]
+                arc = problem.arc(previous, node)
+                if arc is None:  # impossible after validate(); never write a guess
+                    raise RuntimeError("validated route uses an arc with no road")
+                load += demand[stop_id]
+                db.add(
+                    RouteStop(
+                        workspace_id=ws,
+                        route_id=row.id,
+                        delivery_id=UUID(stop_id),
+                        seq=seq,
+                        leg_distance_m=arc[0],
+                        leg_duration_s=arc[1],
+                        load_after_g=load,
+                    )
+                )
+                previous = node
+
+        for route, (geometry, source) in zip(solution.routes, geometries, strict=True):
+            save_route(route, RouteKind.OPTIMIZED, geometry, source)
+        for route in base.routes:
+            line = _line(
+                [depot_point]
+                + [LngLat(by_id[s].lng or 0.0, by_id[s].lat or 0.0) for s in route.stop_ids]
+                + [depot_point]
+            )
+            save_route(route, RouteKind.BASELINE, line, GeometrySource.STRAIGHT_LINE_ESTIMATE)
+        for kind, missing in (
+            (RouteKind.OPTIMIZED, solution.unassigned + gone),
+            (RouteKind.BASELINE, base.unassigned + gone),
+        ):
+            db.add_all(
+                UnassignedDelivery(
+                    workspace_id=ws,
+                    job_id=job_id,
+                    kind=kind,
+                    delivery_id=UUID(u.stop_id),
+                    reason_code=u.reason,
+                )
+                for u in missing
+            )
+        job.solver_status = solution.status
+        job.objective_value = solution.objective
+        job.wall_ms = solution.wall_ms
+        await _finish(db, job, JobStatus.COMPLETED)
+        await db.commit()
+        log.info(
+            "optimization.completed",
+            job_id=str(job_id),
+            routes=len(solution.routes),
+            unassigned=len(solution.unassigned) + len(gone),
+            wall_ms=solution.wall_ms,
+        )
