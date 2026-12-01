@@ -7,9 +7,12 @@ type UiState = {
   theme: ThemePreference
   lastWorkspaceId: string | null
   commandOpen: boolean
+  /** True right after the user signs out on purpose (not persisted). */
+  signedOut: boolean
   setTheme: (theme: ThemePreference) => void
   setLastWorkspaceId: (id: string | null) => void
   setCommandOpen: (open: boolean) => void
+  setSignedOut: (value: boolean) => void
 }
 
 /** Per-browser conveniences only. Nothing here is a source of truth for data. */
@@ -28,9 +31,11 @@ export const useUiStore = create<UiState>()(
       theme: 'system',
       lastWorkspaceId: null,
       commandOpen: false,
+      signedOut: false,
       setTheme: (theme) => set({ theme }),
       setLastWorkspaceId: (lastWorkspaceId) => set({ lastWorkspaceId }),
       setCommandOpen: (commandOpen) => set({ commandOpen }),
+      setSignedOut: (signedOut) => set({ signedOut }),
     }),
     {
       name: 'routewise-ui',

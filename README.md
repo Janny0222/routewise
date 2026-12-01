@@ -2,7 +2,7 @@
 
 **Smarter routes. Better deliveries.** A fleet and route-optimization SaaS built with FastAPI, PostgreSQL, Google OR-Tools, React and MapLibre.
 
-> Status: **Phase 2 — Backend foundation.** Auth, workspaces, roles and tenant isolation are built and tested. Route optimization, maps and the frontend arrive in later phases. See the [Phase 1 architecture](docs/phase-1/routewise-phase-1-architecture.md) and the [design prototype](docs/phase-1/design-prototype.html).
+> Status: **Phase 3 — Frontend foundation.** Auth, workspaces, roles and tenant isolation work end to end in the web app. Fleet, deliveries, maps and route optimization arrive in the next phases. See the [Phase 1 architecture](docs/phase-1/routewise-phase-1-architecture.md) and the [design prototype](docs/phase-1/design-prototype.html).
 
 ## What works today
 
@@ -42,6 +42,26 @@ Or run everything in containers:
 ```bash
 docker compose up --build
 ```
+
+## Frontend
+
+React 19 + TypeScript + Vite, Tailwind CSS v4 with shadcn/ui, TanStack Query, React Router. The dev server proxies `/api` to the backend on `:8000`, so the browser only talks to `localhost:5173` and auth cookies stay first-party (production does the same through a Cloudflare Pages Function).
+
+```bash
+docker compose up -d     # Postgres + API
+cd frontend
+npm install
+npm run dev              # http://localhost:5173
+```
+
+| Command | What it does |
+|---|---|
+| `npm test` | Unit and component tests (Vitest + Testing Library + MSW) |
+| `npm run e2e` | End-to-end smoke tests in Chromium against the running API (`npx playwright install chromium` once) |
+| `npm run typecheck` / `npm run lint` | TypeScript and oxlint |
+| `npm run gen:api` | Regenerate API types from the backend's OpenAPI schema (CI fails if they're stale) |
+
+What works in the UI today: sign up, sign in, forgot/reset password, onboarding, workspace switching (top bar and `Ctrl/⌘ K`), light/dark mode, workspace settings and cost settings, members and roles, invitations with shareable links, and an Overview that only shows real data. Planner, Deliveries, Fleet and Reports say what they'll do and show no sample data.
 
 ## Tests and checks
 

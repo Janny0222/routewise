@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { useUiStore } from '@/stores/ui'
 import { apiUrl, server } from '@/test/msw'
 import { fixtures, meWith, renderRoutes } from '@/test/render'
+import { RequireAuth } from '@/features/auth/RequireAuth'
 import { OnboardingPage } from './pages/OnboardingPage'
 import { WorkspaceHome } from './pages/WorkspaceHome'
 import { WorkspaceLayout } from './WorkspaceLayout'
@@ -140,5 +141,26 @@ describe('OnboardingPage', () => {
     await user.click(screen.getByRole('button', { name: 'Create workspace' }))
 
     expect(await screen.findByText('Give your workspace a name.')).toBeInTheDocument()
+  })
+})
+
+describe('Sign out', () => {
+  it('lands on the sign-in page without pointing back at the old workspace', async () => {
+    serveWorkspace(ws)
+    server.use(http.post(apiUrl('/auth/logout'), () => new HttpResponse(null, { status: 204 })))
+    const signedInRoutes = [
+      { path: '/login', element: <Probe label="Login page" /> },
+      { element: <RequireAuth />, children: routes },
+    ]
+    const { user, router } = renderRoutes(signedInRoutes, {
+      initialEntries: [`/w/${ws.id}/overview`],
+      me: meWith([membership(ws)]),
+    })
+
+    await user.click(await screen.findByRole('button', { name: 'Account menu' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    expect(router.state.location.search).toBe('')
   })
 })

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Me } from '@/lib/api/types'
-import { handleSessionExpired } from '@/lib/session'
+import { useUiStore } from '@/stores/ui'
 import * as authApi from './api'
 
 export const meQueryKey = ['me'] as const
@@ -18,7 +18,10 @@ export function useLogin() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: authApi.login,
-    onSuccess: (me) => queryClient.setQueryData<Me | null>(meQueryKey, me),
+    onSuccess: (me) => {
+      useUiStore.getState().setSignedOut(false)
+      queryClient.setQueryData<Me | null>(meQueryKey, me)
+    },
   })
 }
 
@@ -28,19 +31,16 @@ export function useRegister() {
     mutationFn: authApi.register,
     // A brand-new account has no workspaces yet.
     onSuccess: (user) => {
+      useUiStore.getState().setSignedOut(false)
       const me: Me = { user, memberships: [] }
       queryClient.setQueryData<Me | null>(meQueryKey, me)
     },
   })
 }
 
+/** Ends the session on the server. Callers clear local state (see layouts/account.ts). */
 export function useLogout() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: authApi.logout,
-    // Drop every cached response so nothing from this account lingers.
-    onSettled: () => handleSessionExpired(queryClient),
-  })
+  return useMutation({ mutationFn: authApi.logout })
 }
 
 export function useForgotPassword() {

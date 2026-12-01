@@ -31,6 +31,11 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
         className="relative hidden overflow-hidden bg-[#0f172a] lg:block dark:bg-[#0d1528]"
       >
         <RoutePanel />
+        <p className="absolute top-12 left-12 text-4xl leading-tight font-extrabold tracking-tight text-[#e2e8f0]">
+          Smarter routes.
+          <br />
+          <span className="text-[#94a3b8]">Better deliveries.</span>
+        </p>
       </aside>
     </div>
   )
@@ -76,12 +81,6 @@ function RoutePanel() {
         </g>
       ))}
       <circle cx="120" cy="640" r="16" fill="#e2e8f0" stroke="#22d3ee" strokeWidth="5" />
-      <text x="60" y="110" fill="#e2e8f0" fontSize="34" fontWeight="800" letterSpacing="-1">
-        Smarter routes.
-      </text>
-      <text x="60" y="152" fill="#94a3b8" fontSize="34" fontWeight="800" letterSpacing="-1">
-        Better deliveries.
-      </text>
     </svg>
   )
 }
