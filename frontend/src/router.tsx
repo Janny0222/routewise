@@ -5,7 +5,9 @@ import { RegisterPage } from '@/features/auth/pages/RegisterPage'
 import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage'
 import { RedirectIfAuthed, RequireAuth } from '@/features/auth/RequireAuth'
 import { OverviewPage } from '@/features/dashboard/OverviewPage'
+import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPage'
 import { ComingSoonPage } from '@/features/placeholders/ComingSoonPage'
+import { settingsRoutes } from '@/features/settings/routes'
 import { OnboardingPage } from '@/features/workspaces/pages/OnboardingPage'
 import { WorkspaceHome } from '@/features/workspaces/pages/WorkspaceHome'
 import { WorkspaceLayout } from '@/features/workspaces/WorkspaceLayout'
@@ -51,6 +53,8 @@ export const routes: RouteObject[] = [
   },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
+  // Public: works signed out (offers sign-in/sign-up and returns here).
+  { path: '/invitations/:token', element: <AcceptInvitationPage /> },
   {
     element: <RequireAuth />,
     children: [
@@ -66,6 +70,7 @@ export const routes: RouteObject[] = [
           { path: 'deliveries', element: upcoming.deliveries },
           { path: 'fleet', element: upcoming.fleet },
           { path: 'reports', element: upcoming.reports },
+          settingsRoutes,
         ],
       },
     ],
