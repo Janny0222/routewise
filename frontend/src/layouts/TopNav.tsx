@@ -16,7 +16,7 @@ export function TopNav({ workspace }: { workspace: Workspace }) {
 
   return (
     <header className="bg-card/85 supports-backdrop-filter:bg-card/70 sticky top-0 z-40 border-b backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4">
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-2 px-3 sm:gap-3 sm:px-4">
         <Link to={workspacePath(workspace.id)} className="rounded-md" aria-label="RouteWise home">
           <Logo showWordmark={false} className="sm:hidden" />
           <Logo className="hidden sm:inline-flex" />
@@ -42,7 +42,7 @@ export function TopNav({ workspace }: { workspace: Workspace }) {
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
           <Button
             variant="outline"
             className="text-muted-foreground hidden h-9 w-52 justify-start gap-2 px-3 font-normal lg:flex"

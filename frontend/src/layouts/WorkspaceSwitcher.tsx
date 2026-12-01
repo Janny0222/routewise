@@ -34,7 +34,7 @@ export function WorkspaceSwitcher({ current }: { current: Workspace }) {
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
-          className="h-9 max-w-56 gap-2 px-2"
+          className="h-9 max-w-[42vw] min-w-0 gap-2 px-2 sm:max-w-56"
           aria-label={`Workspace: ${current.name}. Switch workspace`}
         >
           <WorkspaceBadge name={current.name} />
