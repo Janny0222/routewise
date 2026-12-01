@@ -30,3 +30,7 @@ export function assignableRoles(actor: Role): Role[] {
   if (actor === 'admin') return ['dispatcher', 'driver', 'viewer']
   return []
 }
+
+/** Create and edit depots, fleet and deliveries (owner, admin, dispatcher). */
+export const canWriteResources = (role: Role) =>
+  role === 'owner' || role === 'admin' || role === 'dispatcher'
