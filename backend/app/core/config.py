@@ -60,6 +60,21 @@ class Settings(BaseSettings):
     geocode_cache_days: int = Field(default=30, ge=1, le=365)
     geocode_requests_per_min: int = Field(default=60, ge=1)
 
+    # Road routing (spec §C, §D, §H). "estimate" = labeled straight-line stand-in;
+    # "ors" = openrouteservice on api.heigit.org with your own key (server-side only).
+    router: Literal["ors", "estimate"] = "estimate"
+    ors_api_key: SecretStr | None = None
+    ors_base_url: str = "https://api.heigit.org/openrouteservice"
+    ors_profile: str = "driving-car"
+    max_matrix_locations: int = Field(default=32, ge=2, le=58)  # 58² < 3,500 cells
+    max_route_waypoints: int = Field(default=50, ge=2, le=50)
+    routing_matrix_daily_budget: int = Field(default=250, ge=0)
+    routing_matrix_workspace_daily_budget: int = Field(default=100, ge=0)
+    routing_directions_daily_budget: int = Field(default=1000, ge=0)
+    routing_directions_workspace_daily_budget: int = Field(default=400, ge=0)
+    routing_cache_enabled: bool = True
+    routing_cache_days: int = Field(default=30, ge=1, le=365)
+
     enable_docs: bool = True
     log_level: str = "INFO"
     log_json: bool = False
