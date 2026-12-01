@@ -13,6 +13,7 @@ from app.core.logging import RequestIdMiddleware, configure_logging
 from app.core.rate_limit import FixedWindowLimiter
 from app.db.session import build_engine, build_sessionmaker
 from app.integrations.geocoding.factory import build_geocoder
+from app.integrations.routing.factory import build_router
 from app.services.mail import build_mail_provider
 
 
@@ -27,9 +28,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.sessionmaker = build_sessionmaker(engine)
         yield
         await engine.dispose()
-        client = getattr(app.state.geocoder, "_client", None)
-        if client is not None:
-            await client.aclose()
+        for provider in (app.state.geocoder, app.state.router):
+            client = getattr(provider, "_client", None)
+            if client is not None:
+                await client.aclose()
 
     app = FastAPI(
         title="RouteWise API",
@@ -42,6 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.mail_provider = build_mail_provider(settings.mail_provider, settings.env)
     app.state.geocoder = build_geocoder(settings)
+    app.state.router = build_router(settings)
     # Per-app limiters: state lives with the app instance (and resets with it in tests).
     app.state.limiters = {
         "login": FixedWindowLimiter(settings.login_attempts_per_min, 60),

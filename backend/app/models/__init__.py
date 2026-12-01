@@ -3,7 +3,7 @@
 from app.models.activity import ActivityLog
 from app.models.delivery import Delivery, DeliveryStatusHistory
 from app.models.fleet import Driver, Vehicle, Warehouse
-from app.models.geo import ApiUsageDaily, GeocodingCache
+from app.models.geo import ApiUsageDaily, GeocodingCache, RoutingPairCache
 from app.models.user import PasswordResetToken, RefreshToken, User
 from app.models.workspace import (
     Workspace,
@@ -21,6 +21,7 @@ __all__ = [
     "GeocodingCache",
     "PasswordResetToken",
     "RefreshToken",
+    "RoutingPairCache",
     "User",
     "Vehicle",
     "Warehouse",

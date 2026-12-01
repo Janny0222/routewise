@@ -1,6 +1,15 @@
 from fastapi import APIRouter
 
-from app.api.v1 import auth, deliveries, fleet, geocoding, invitations, members, workspaces
+from app.api.v1 import (
+    auth,
+    deliveries,
+    fleet,
+    geocoding,
+    invitations,
+    members,
+    routing,
+    workspaces,
+)
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth.router)
@@ -10,3 +19,4 @@ api_router.include_router(invitations.router)
 api_router.include_router(fleet.router)
 api_router.include_router(deliveries.router)
 api_router.include_router(geocoding.router)
+api_router.include_router(routing.router)

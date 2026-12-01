@@ -49,3 +49,20 @@ class ApiUsageDaily(UUIDPkMixin, Base):
     cache_hits: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     errors: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     rate_limited: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class RoutingPairCache(Base):
+    """One origin→destination pair from a road matrix. Pairs (not whole matrices) are
+    cached so any later set of stops reuses what's already known. `None` distance means
+    no road connects the pair — also worth remembering."""
+
+    __tablename__ = "routing_pair_cache"
+
+    provider: Mapped[str] = mapped_column(String(32), primary_key=True)
+    profile: Mapped[str] = mapped_column(String(32), primary_key=True)
+    origin_key: Mapped[str] = mapped_column(String(32), primary_key=True)
+    dest_key: Mapped[str] = mapped_column(String(32), primary_key=True)
+    distance_m: Mapped[int | None] = mapped_column(Integer)
+    duration_s: Mapped[int | None] = mapped_column(Integer)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
