@@ -80,15 +80,28 @@ const appRoutes: RouteObject[] = [
           },
           {
             path: 'deliveries',
-            ...comingSoon(
-              'Deliveries',
-              "Add and import deliveries, check addresses on the map and track each stop's status.",
-              'Delivery management',
-            ),
+            ...page(async () => ({
+              Component: (await import('@/features/deliveries/DeliveriesPage')).DeliveriesPage,
+            })),
           },
           {
             path: 'fleet',
-            ...comingSoon('Fleet', 'Manage depots, vehicles, capacities and drivers.', 'Fleet management'),
+            lazy: async () => ({ Component: (await import('@/features/fleet/FleetPage')).FleetPage }),
+            children: [
+              { index: true, element: <Navigate to="vehicles" replace /> },
+              {
+                path: 'vehicles',
+                ...page(async () => ({ Component: (await import('@/features/fleet/VehiclesTab')).VehiclesTab })),
+              },
+              {
+                path: 'drivers',
+                ...page(async () => ({ Component: (await import('@/features/fleet/DriversTab')).DriversTab })),
+              },
+              {
+                path: 'depots',
+                ...page(async () => ({ Component: (await import('@/features/fleet/DepotsTab')).DepotsTab })),
+              },
+            ],
           },
           {
             path: 'reports',

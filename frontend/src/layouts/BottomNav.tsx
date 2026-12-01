@@ -7,7 +7,7 @@ export function BottomNav({ workspaceId }: { workspaceId: string }) {
   return (
     <nav
       aria-label="Main (mobile)"
-      className="bg-card/95 fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      className="bg-card/95 fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
       <ul className="grid grid-cols-5">
         {navItems.map((item) => (

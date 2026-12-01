@@ -23,14 +23,14 @@ export function TopNav({ workspace }: { workspace: Workspace }) {
         </Link>
         <WorkspaceSwitcher current={workspace} />
 
-        <nav aria-label="Main" className="ml-2 hidden items-center gap-0.5 md:flex">
+        <nav aria-label="Main" className="ml-2 hidden items-center gap-0.5 lg:flex">
           {navItems.map((item) => (
             <NavLink
               key={item.segment}
               to={workspacePath(workspace.id, item.segment)}
               className={({ isActive }) =>
                 cn(
-                  'relative rounded-md px-3 py-2 text-sm font-semibold transition-colors',
+                  'relative rounded-md px-3 py-2 text-sm font-semibold whitespace-nowrap transition-colors',
                   'text-muted-foreground hover:text-foreground',
                   isActive &&
                     'text-foreground after:bg-brand after:absolute after:inset-x-3 after:-bottom-[9px] after:h-0.5 after:rounded-full',

@@ -39,9 +39,21 @@ export function OverviewPage() {
       detail: 'Add dispatchers, drivers and viewers. They join with the role you choose.',
       to: canManageMembers(workspace.role) ? workspacePath(workspace.id, 'settings/members') : undefined,
     },
-    { title: 'Add your depot', detail: 'Where vehicles start and end their routes.' },
-    { title: 'Add vehicles', detail: 'Capacity and fuel efficiency drive the plan and cost estimates.' },
-    { title: 'Import deliveries', detail: 'Upload a CSV; addresses are checked and placed on the map.' },
+    {
+      title: 'Add your depot',
+      detail: 'Where vehicles start and end their routes.',
+      to: workspacePath(workspace.id, 'fleet/depots'),
+    },
+    {
+      title: 'Add vehicles',
+      detail: 'Capacity and fuel efficiency drive the plan and cost estimates.',
+      to: workspacePath(workspace.id, 'fleet/vehicles'),
+    },
+    {
+      title: 'Import deliveries',
+      detail: 'Upload a CSV; addresses are checked and placed on the map.',
+      to: workspacePath(workspace.id, 'deliveries'),
+    },
     { title: 'Plan your first route', detail: 'RouteWise assigns stops to vehicles and orders them.' },
   ]
 
@@ -66,7 +78,7 @@ export function OverviewPage() {
               Get {workspace.name} ready to route
             </h2>
             <p className="text-muted-foreground mt-1 max-w-prose text-sm">
-              Route planning arrives in the next updates. Here's the path from an empty workspace to
+              Set up your depots, fleet and deliveries now; route planning arrives in the next update. The path from an empty workspace to
               your first optimized plan.
             </p>
             <ol aria-label="Setup steps" className="mt-6 grid gap-2">
