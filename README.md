@@ -82,6 +82,23 @@ Without a key the app uses a **straight-line estimate** (distance × 1.3 at 30 k
 
 Road matrices are cached per origin–destination pair for 30 days, so re-checking the same stops costs nothing; daily budgets (app-wide and per workspace) keep usage well inside the free plan. Planner limits: up to 30 stops per check, 50 points per preview.
 
+## Optimization benchmark
+
+The solver (`backend/app/optimization/`, Google OR-Tools 9.15: capacitated vehicle routing, guided local search) returns the best routes it finds within the time limit — never claimed optimal — and every result is re-checked by an independent validator. Reproduce:
+
+```bash
+docker run --rm --cpus 0.1 routewise-backend python -m app.optimization.benchmark --stops 30 --vehicles 5 --time-limit 10
+```
+
+Seeded Metro Manila problem (seed 7), straight-line matrix, measured 2026-12-02:
+
+| Host | Wall time | Optimized | Pick-order baseline | Validated |
+|---|---|---|---|---|
+| Docker, 0.1 CPU (stand-in for Render free) | 10.1 s | 141.4 km | 403.1 km | yes |
+| Docker, 1 CPU | 10.0 s | 136.4 km | 403.1 km | yes |
+
+Target: ≤ 15 s for 30 stops / 5 vehicles. Peak memory 48 MB; importing OR-Tools takes ~4 s at 0.1 CPU, paid once when the worker starts. To be re-measured on the real host in Phase 8.
+
 ## Tests and checks
 
 ```bash

@@ -7,6 +7,7 @@ dependencies = [
     "email-validator>=2.4.0",
     "fastapi>=0.165.0",
     "httpx>=0.29.0",
+    "ortools>=9.15,<10",
     "psycopg[binary]>=3.3.9",
     "pwdlib[argon2]>=0.4.2",
     "pydantic>=2.14.4",
@@ -46,6 +47,11 @@ strict = true
 plugins = ["pydantic.mypy"]
 files = ["app"]
 
+[[tool.mypy.overrides]]
+# OR-Tools ships no type information; its use is confined to app/optimization/solver.py.
+module = ["ortools.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
@@ -58,4 +64,8 @@ filterwarnings = [
     # exposes a loop factory we can configure.
     "ignore:'asyncio.WindowsSelectorEventLoopPolicy' is deprecated:DeprecationWarning",
     "ignore:'asyncio.set_event_loop_policy' is deprecated:DeprecationWarning",
+    # OR-Tools' SWIG bindings warn while their native module initializes; turning that
+    # into an error mid-init crashes the interpreter (access violation on Windows).
+    "ignore:builtin type Swig:DeprecationWarning",
+    "ignore:builtin type swigvarlink:DeprecationWarning",
 ]
