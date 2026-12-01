@@ -44,6 +44,7 @@ def settings() -> Settings:
         database_url=TEST_DATABASE_URL,
         jwt_secret="test-secret-" + "x" * 40,
         mail_provider="memory",
+        geocoder="fixture",
         registrations_per_min=100,  # fixtures register several users from one IP
         cookie_secure=True,
         enable_docs=True,

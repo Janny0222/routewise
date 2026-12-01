@@ -49,6 +49,15 @@ class Settings(BaseSettings):
 
     mail_provider: Literal["console", "memory", "disabled"] = "console"
 
+    # Geocoding (spec §H). Nominatim: max 1 req/s app-wide, identify the app, cache.
+    geocoder: Literal["nominatim", "fixture"] = "nominatim"
+    nominatim_url: str = "https://nominatim.openstreetmap.org"
+    nominatim_user_agent: str = "RouteWise/0.1 (portfolio demo)"
+    geocode_country: str = "ph"
+    geocode_daily_budget: int = Field(default=500, ge=0)
+    geocode_cache_days: int = Field(default=30, ge=1, le=365)
+    geocode_requests_per_min: int = Field(default=60, ge=1)
+
     enable_docs: bool = True
     log_level: str = "INFO"
     log_json: bool = False
