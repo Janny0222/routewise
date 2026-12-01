@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Logo } from '@/components/Logo'
+import { useApplyTheme } from '@/hooks/use-theme'
 
 type AuthLayoutProps = {
   title: string
@@ -11,6 +12,7 @@ type AuthLayoutProps = {
 
 /** Split auth screen: the form on the left, a quiet route-map panel on wide screens. */
 export function AuthLayout({ title, description, children, footer }: AuthLayoutProps) {
+  useApplyTheme()
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <main className="flex flex-col px-4 py-8 sm:px-10">

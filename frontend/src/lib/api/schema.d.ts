@@ -495,20 +495,20 @@ export interface components {
              * Currency
              * @default PHP
              */
-            currency: string;
+            currency?: string;
             /**
              * Distance Unit
              * @default km
              * @enum {string}
              */
-            distance_unit: "km" | "mi";
+            distance_unit?: "km" | "mi";
             /** Name */
             name: string;
             /**
              * Timezone
              * @default Asia/Manila
              */
-            timezone: string;
+            timezone?: string;
         };
         /** WorkspaceOut */
         WorkspaceOut: {

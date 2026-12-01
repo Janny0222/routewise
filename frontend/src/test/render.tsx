@@ -3,6 +3,7 @@ import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router'
 import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Me } from '@/lib/api/types'
 
 export function makeQueryClient() {
@@ -26,8 +27,10 @@ export function renderRoutes(routes: RouteObject[], options: Options = {}) {
   const user = userEvent.setup()
   const utils = render(
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-      <Toaster />
+      <TooltipProvider>
+        <RouterProvider router={router} />
+        <Toaster />
+      </TooltipProvider>
     </QueryClientProvider>,
   )
   return { ...utils, router, user, queryClient }

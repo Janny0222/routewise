@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
+import { useUiStore } from '@/stores/ui'
 import { server } from './msw'
 
 // jsdom lacks these; Radix and our theme hook use them.
@@ -34,5 +35,7 @@ afterEach(() => {
     document.cookie = `${c.split('=')[0].trim()}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`
   })
   localStorage.clear()
+  useUiStore.setState(useUiStore.getInitialState(), true)
+  document.documentElement.classList.remove('dark')
 })
 afterAll(() => server.close())
