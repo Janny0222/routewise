@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+import structlog
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +25,8 @@ from app.integrations.routing.base import (
 )
 from app.models import RoutingPairCache
 from app.services import usage
+
+log = structlog.get_logger(__name__)
 
 
 class RoutingGateway:
@@ -63,6 +66,13 @@ class RoutingGateway:
             except RoutingError as exc:
                 if exc.transient and attempt == 1:
                     continue
+                log.warning(
+                    "routing.provider_error",
+                    provider=self.provider.name,
+                    endpoint=endpoint,
+                    kind=exc.kind,
+                    detail=str(exc),
+                )
                 await usage.record(
                     self.db, workspace_id, self.provider.name, endpoint, requests=1, errors=1
                 )
@@ -78,6 +88,15 @@ class RoutingGateway:
                         503,
                         "ROUTING_RATE_LIMITED",
                         "The road-routing service asked us to slow down. Try again in a minute.",
+                    ) from exc
+                if exc.kind == "auth":
+                    # Operator problem, not the user's: say so plainly, log the cause.
+                    log.error("routing.auth_rejected", provider=self.provider.name)
+                    raise AppError(
+                        503,
+                        "ROUTING_MISCONFIGURED",
+                        "Road routing isn't set up correctly on the server. An admin needs "
+                        "to check the openrouteservice key.",
                     ) from exc
                 if exc.kind == "bad_request":
                     # Usually a pin no road reaches. Retrying won't help (and spends budget).

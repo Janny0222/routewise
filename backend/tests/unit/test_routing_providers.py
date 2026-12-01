@@ -55,6 +55,8 @@ async def test_ors_matrix_request_and_parsing() -> None:
 async def test_ors_route_returns_road_geometry() -> None:
     def handle(request: httpx.Request) -> httpx.Response:
         assert request.url.path.endswith("/v2/directions/driving-car/geojson")
+        # The live API answers 406 (code 2007) to this endpoint unless geo+json is accepted.
+        assert "application/geo+json" in request.headers["accept"]
         assert json.loads(request.content) == {
             "coordinates": [[121.0819, 14.5794], [121.0567, 14.585]]
         }
@@ -85,11 +87,29 @@ async def test_ors_route_returns_road_geometry() -> None:
     assert (route.distance_m, route.duration_s, route.estimated) == (3120, 401, False)
 
 
+# Bodies and headers below are what the hosted API actually returned (live probe,
+# 2026-12-01). A wrong key and a used-up quota are both 403; only the body and the
+# x-ratelimit-remaining header tell them apart.
 @pytest.mark.parametrize(
-    ("status", "kind"), [(403, "quota"), (429, "rate_limited"), (503, "transient")]
+    ("status", "body", "headers", "kind"),
+    [
+        (403, {"error": "Access to this API has been disallowed"}, {}, "auth"),
+        (403, {"error": "Quota exceeded"}, {}, "quota"),
+        (403, {"error": "x"}, {"x-ratelimit-remaining": "0"}, "quota"),
+        (429, {"error": "x"}, {}, "rate_limited"),
+        (503, {"error": "x"}, {}, "transient"),
+        (
+            404,
+            {"error": {"code": 2010, "message": "Could not find routable point within a radius"}},
+            {},
+            "bad_request",
+        ),
+    ],
 )
-async def test_ors_errors_are_classified(status: int, kind: str) -> None:
-    router = ors(httpx.MockTransport(lambda r: httpx.Response(status, json={"error": "x"})))
+async def test_ors_errors_are_classified(
+    status: int, body: dict[str, object], headers: dict[str, str], kind: str
+) -> None:
+    router = ors(httpx.MockTransport(lambda r: httpx.Response(status, json=body, headers=headers)))
 
     with pytest.raises(RoutingError) as exc:
         await router.matrix([DEPOT, MEGAMALL])
@@ -133,3 +153,18 @@ def test_estimate_is_the_default_router(settings: object) -> None:
 
     assert isinstance(settings, Settings)
     assert build_router(settings).name == "estimate"
+
+
+async def test_ors_unroutable_point_comes_back_as_null_pairs() -> None:
+    # Live shape: a point no road reaches has null in its whole row and column,
+    # including its own diagonal cell.
+    body = {
+        "distances": [[0.0, 3455.84, None], [3744.6, 0.0, None], [None, None, None]],
+        "durations": [[0.0, 540.93, None], [592.8, 0.0, None], [None, None, None]],
+    }
+    router = ors(httpx.MockTransport(lambda r: httpx.Response(200, json=body)))
+
+    matrix = await router.matrix([DEPOT, MEGAMALL, LngLat(119.0, 15.0)])
+
+    assert matrix.distances_m[0] == [0, 3456, None]
+    assert matrix.durations_s[2] == [None, None, None]

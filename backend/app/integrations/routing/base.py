@@ -7,7 +7,7 @@ road connects is `None` — never 0, never a guess.
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
-ErrorKind = Literal["quota", "rate_limited", "transient", "invalid_response", "bad_request"]
+ErrorKind = Literal["auth", "quota", "rate_limited", "transient", "invalid_response", "bad_request"]
 
 
 @dataclass(frozen=True)

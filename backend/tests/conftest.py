@@ -40,6 +40,11 @@ TEST_DATABASE_URL = os.environ.get(
 @pytest.fixture(scope="session")
 def settings() -> Settings:
     return Settings(
+        # Never read backend/.env: a developer's real ORS key there would make tests
+        # call the live API and spend its quota.
+        _env_file=None,
+        router="estimate",
+        ors_api_key=None,
         env="test",
         database_url=TEST_DATABASE_URL,
         jwt_secret="test-secret-" + "x" * 40,

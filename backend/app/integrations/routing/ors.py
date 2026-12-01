@@ -17,6 +17,17 @@ def _int_or_none(value: Any) -> int | None:
     return None if value is None else int(round(float(value)))
 
 
+def _error_message(response: httpx.Response) -> str:
+    """ORS's own error text (e.g. code 2010 "Could not find routable point"), for logs."""
+    try:
+        error = response.json().get("error")
+    except ValueError:
+        return response.text[:200]
+    if isinstance(error, dict):
+        return f"{error.get('code')} {error.get('message')}"[:200]
+    return str(error)[:200]
+
+
 class OrsRouter:
     name = "ors"
     estimated = False
@@ -29,12 +40,12 @@ class OrsRouter:
         self._key = api_key
         self._profile = profile
 
-    async def _post(self, path: str, body: dict[str, Any]) -> Any:
+    async def _post(self, path: str, body: dict[str, Any], accept: str = "application/json") -> Any:
         try:
             response = await self._client.post(
                 f"{self._base}{path}",
                 json=body,
-                headers={"Authorization": self._key, "Accept": "application/json"},
+                headers={"Authorization": self._key, "Accept": accept},
                 timeout=15.0,
             )
         except httpx.TimeoutException as exc:
@@ -42,15 +53,22 @@ class OrsRouter:
         except httpx.HTTPError as exc:
             raise RoutingError("openrouteservice unreachable", "transient") from exc
 
-        if response.status_code == 403:  # daily quota (ORS FAQ)
-            raise RoutingError("openrouteservice daily quota reached", "quota")
+        if response.status_code == 403:
+            # Both a used-up daily quota and a wrong/revoked key are 403 (verified
+            # live: a bad key says "Access to this API has been disallowed").
+            remaining = response.headers.get("x-ratelimit-remaining")
+            if remaining == "0" or "quota" in response.text.lower():
+                raise RoutingError("openrouteservice daily quota reached", "quota")
+            raise RoutingError("openrouteservice refused the API key", "auth")
         if response.status_code == 429:  # per-minute limit
             raise RoutingError("openrouteservice rate limit", "rate_limited")
         if response.status_code >= 500:
             raise RoutingError(f"openrouteservice error {response.status_code}", "transient")
         if response.status_code != 200:
             raise RoutingError(
-                f"openrouteservice rejected the request ({response.status_code})", "bad_request"
+                f"openrouteservice rejected the request ({response.status_code}): "
+                f"{_error_message(response)}",
+                "bad_request",
             )
         return response.json()
 
@@ -78,6 +96,8 @@ class OrsRouter:
         data = await self._post(
             f"/v2/directions/{self._profile}/geojson",
             {"coordinates": [list(p.as_tuple()) for p in waypoints]},
+            # The /geojson endpoint answers 406 unless geo+json is acceptable (verified live).
+            accept="application/geo+json, application/json",
         )
         try:
             feature = data["features"][0]

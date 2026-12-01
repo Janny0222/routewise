@@ -317,7 +317,17 @@ export function PlannerPage() {
               <p className="text-muted-foreground mt-1 text-xs">
                 Driving time only, in the order you picked the stops, returning to the depot. Not optimized.
               </p>
-              {route.estimated && <div className="mt-1.5"><EstimateNote /></div>}
+              {route.estimated ? (
+                <div className="mt-1.5"><EstimateNote /></div>
+              ) : (
+                <p className="text-muted-foreground mt-1.5 text-[11px]">
+                  Road data ©{' '}
+                  <a className="underline" href="https://openrouteservice.org/" target="_blank" rel="noreferrer">
+                    openrouteservice
+                  </a>{' '}
+                  by HeiGIT · Map data © OpenStreetMap contributors
+                </p>
+              )}
             </section>
           )}
           {canPlan && (

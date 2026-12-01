@@ -45,12 +45,17 @@ test('check road access and preview a route on the planner map', async ({ page }
   await page.getByRole('button', { name: 'Preview route' }).click()
   const card = page.getByRole('region', { name: 'Route preview' })
   await expect(card).toContainText('km')
-  // The dev stack runs without an openrouteservice key: results must say so.
-  await expect(card).toContainText('Straight-line estimate, not road data')
+  // Runs against whichever router the backend has. Either way the result must say
+  // honestly what it is: a labeled straight-line estimate, or credited road data.
+  const estimated = (await card.textContent())!.includes('Straight-line estimate')
+  if (!estimated) await expect(card).toContainText('Road data © openrouteservice')
 
-  // What the map actually drew (the canvas itself can't be inspected).
+  // What the map actually drew (the canvas itself can't be inspected). An estimate is
+  // 5 straight points (depot, 3 stops, depot); a road route follows the streets.
   const map = page.getByRole('application', { name: /Route planner map/ })
-  await expect(map).toHaveAttribute('data-route-points', '5')
+  if (estimated) await expect(map).toHaveAttribute('data-route-points', '5')
+  else await expect.poll(async () => Number(await map.getAttribute('data-route-points'))).toBeGreaterThan(50)
+  const drawnPoints = await map.getAttribute('data-route-points')
   await expect(map).toHaveAttribute('data-numbered-stops', '3')
 
   await page.getByRole('button', { name: '3D' }).click()
@@ -63,7 +68,7 @@ test('check road access and preview a route on the planner map', async ({ page }
   const target = (await toDark.isVisible()) ? 'dark' : 'light'
   await (target === 'dark' ? toDark : toLight).click()
   await expect(map).toHaveAttribute('data-drawn-theme', target)
-  await expect(map).toHaveAttribute('data-route-points', '5')
+  await expect(map).toHaveAttribute('data-route-points', drawnPoints!)
   await page.screenshot({ path: 'e2e/artifacts/planner.png' })
   expect(consoleErrors).toEqual([])
 })

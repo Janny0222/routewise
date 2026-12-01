@@ -114,6 +114,9 @@ describe('PlannerPage', () => {
     expect(within(card).getByText('33 min')).toBeInTheDocument()
     expect(within(card).getByText(/in the order you picked/i)).toBeInTheDocument()
     expect(within(card).queryByText(/Straight-line estimate/)).not.toBeInTheDocument()
+    // Real road data is credited, as openrouteservice's terms require.
+    expect(within(card).getByText(/openrouteservice/)).toBeInTheDocument()
+    expect(within(card).getByText(/OpenStreetMap contributors/)).toBeInTheDocument()
   })
 
   it('asks for a located depot before routing', async () => {
