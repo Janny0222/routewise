@@ -1,6 +1,32 @@
 {
   "components": {
     "schemas": {
+      "AccessOut": {
+        "properties": {
+          "estimated": {
+            "title": "Estimated",
+            "type": "boolean"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/StopAccess"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "unreachable_count": {
+            "title": "Unreachable Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "estimated",
+          "stops",
+          "unreachable_count"
+        ],
+        "title": "AccessOut",
+        "type": "object"
+      },
       "Body_import_deliveries_api_v1_workspaces__workspace_id__deliveries_import_post": {
         "properties": {
           "file": {
@@ -1102,6 +1128,48 @@
         "title": "InvitationOut",
         "type": "object"
       },
+      "Leg": {
+        "properties": {
+          "distance_m": {
+            "title": "Distance M",
+            "type": "integer"
+          },
+          "duration_s": {
+            "title": "Duration S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "distance_m",
+          "duration_s"
+        ],
+        "title": "Leg",
+        "type": "object"
+      },
+      "LineString": {
+        "properties": {
+          "coordinates": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "type": {
+            "default": "LineString",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "coordinates"
+        ],
+        "title": "LineString",
+        "type": "object"
+      },
       "LocateOut": {
         "properties": {
           "candidates": {
@@ -1342,6 +1410,71 @@
         "title": "Page[WorkspaceOut]",
         "type": "object"
       },
+      "PreviewIn": {
+        "properties": {
+          "delivery_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Delivery Ids",
+            "type": "array"
+          },
+          "return_to_depot": {
+            "default": true,
+            "title": "Return To Depot",
+            "type": "boolean"
+          },
+          "warehouse_id": {
+            "format": "uuid",
+            "title": "Warehouse Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "warehouse_id",
+          "delivery_ids"
+        ],
+        "title": "PreviewIn",
+        "type": "object"
+      },
+      "PreviewOut": {
+        "properties": {
+          "distance_m": {
+            "title": "Distance M",
+            "type": "integer"
+          },
+          "duration_s": {
+            "title": "Duration S",
+            "type": "integer"
+          },
+          "estimated": {
+            "title": "Estimated",
+            "type": "boolean"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/LineString"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/Leg"
+            },
+            "title": "Legs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "estimated",
+          "distance_m",
+          "duration_s",
+          "geometry",
+          "legs"
+        ],
+        "title": "PreviewOut",
+        "type": "object"
+      },
       "Priority": {
         "enum": [
           "low",
@@ -1452,6 +1585,110 @@
           "created_at"
         ],
         "title": "StatusHistoryOut",
+        "type": "object"
+      },
+      "StopAccess": {
+        "properties": {
+          "delivery_id": {
+            "format": "uuid",
+            "title": "Delivery Id",
+            "type": "string"
+          },
+          "from_depot_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Depot M"
+          },
+          "from_depot_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Depot S"
+          },
+          "issue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue"
+          },
+          "reachable": {
+            "title": "Reachable",
+            "type": "boolean"
+          },
+          "to_depot_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Depot M"
+          },
+          "to_depot_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Depot S"
+          }
+        },
+        "required": [
+          "delivery_id",
+          "from_depot_m",
+          "from_depot_s",
+          "to_depot_m",
+          "to_depot_s",
+          "reachable",
+          "issue"
+        ],
+        "title": "StopAccess",
+        "type": "object"
+      },
+      "StopsIn": {
+        "properties": {
+          "delivery_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Delivery Ids",
+            "type": "array"
+          },
+          "warehouse_id": {
+            "format": "uuid",
+            "title": "Warehouse Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "warehouse_id",
+          "delivery_ids"
+        ],
+        "title": "StopsIn",
         "type": "object"
       },
       "UserOut": {
@@ -4395,6 +4632,112 @@
         "summary": "Change Member Role",
         "tags": [
           "members"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/routing/check": {
+      "post": {
+        "operationId": "check_access_api_v1_workspaces__workspace_id__routing_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Access",
+        "tags": [
+          "routing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/routing/preview": {
+      "post": {
+        "operationId": "preview_api_v1_workspaces__workspace_id__routing_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "routing"
         ]
       }
     },

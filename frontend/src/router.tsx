@@ -72,11 +72,7 @@ const appRoutes: RouteObject[] = [
           },
           {
             path: 'planner',
-            ...comingSoon(
-              'Route Planner',
-              'Pick a depot, vehicles and deliveries, then let RouteWise build the routes on a live map.',
-              'Route planning',
-            ),
+            ...page(async () => ({ Component: (await import('@/features/planner/PlannerPage')).PlannerPage })),
           },
           {
             path: 'deliveries',

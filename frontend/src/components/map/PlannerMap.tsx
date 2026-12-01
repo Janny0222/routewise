@@ -1,0 +1,240 @@
+import 'maplibre-gl/dist/maplibre-gl.css'
+import {
+  LngLatBounds,
+  Map as MapLibreMap,
+  NavigationControl,
+  setWorkerUrl,
+  type GeoJSONSource,
+  type MapLayerMouseEvent,
+} from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import type { FeatureCollection } from 'geojson'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useResolvedTheme } from '@/hooks/use-theme'
+
+setWorkerUrl(workerUrl)
+
+const STYLE = {
+  light: 'https://tiles.openfreemap.org/styles/positron',
+  dark: 'https://tiles.openfreemap.org/styles/dark',
+}
+const BRAND = '#0d9488'
+
+export type PlannerStop = {
+  id: string
+  lng: number
+  lat: number
+  label: string
+  /** 1-based position in the previewed route, when there is one. */
+  seq: number | null
+  selected: boolean
+}
+
+type PlannerMapProps = {
+  depot: { lng: number; lat: number; name: string } | null
+  stops: PlannerStop[]
+  route: { coordinates: number[][]; estimated: boolean } | null
+  mode3d: boolean
+  onToggleStop: (id: string) => void
+  /** Bump to re-fit the camera to everything on the map. */
+  fitKey: number
+}
+
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function stopsGeoJSON(stops: PlannerStop[]): FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: stops.map((s) => ({
+      type: 'Feature',
+      properties: { id: s.id, label: s.label, seq: s.seq === null ? '' : String(s.seq), selected: s.selected },
+      geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
+    })),
+  }
+}
+
+function lineGeoJSON(route: PlannerMapProps['route']): FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: route
+      ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: route.coordinates } }]
+      : [],
+  }
+}
+
+function pointGeoJSON(depot: PlannerMapProps['depot']): FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: depot
+      ? [{ type: 'Feature', properties: { name: depot.name }, geometry: { type: 'Point', coordinates: [depot.lng, depot.lat] } }]
+      : [],
+  }
+}
+
+/**
+ * The planner canvas. Everything is drawn as GeoJSON sources + style layers on the GPU
+ * (not one DOM marker per stop), so dozens of stops and a route stay smooth. Layers are
+ * re-added whenever the base style reloads (theme switch), so nothing disappears.
+ */
+export function PlannerMap({ depot, stops, route, mode3d, onToggleStop, fitKey }: PlannerMapProps) {
+  const container = useRef<HTMLDivElement>(null)
+  const map = useRef<MapLibreMap | null>(null)
+  const latest = useRef({ depot, stops, route, mode3d })
+  const onToggle = useRef(onToggleStop)
+  const theme = useResolvedTheme()
+
+  useLayoutEffect(() => {
+    latest.current = { depot, stops, route, mode3d }
+    onToggle.current = onToggleStop
+  })
+
+  // Create the map once.
+  useEffect(() => {
+    if (!container.current) return
+    const instance = new MapLibreMap({
+      container: container.current,
+      style: STYLE[theme],
+      center: [121.0244, 14.5995],
+      zoom: 11,
+      attributionControl: { compact: true },
+    })
+    instance.addControl(new NavigationControl({ visualizePitch: true }), 'bottom-right')
+    instance.on('style.load', () => addLayers(instance))
+    instance.on('click', 'rw-stops', (e: MapLayerMouseEvent) => {
+      const id = e.features?.[0]?.properties?.id
+      if (typeof id === 'string') onToggle.current(id)
+    })
+    instance.on('mouseenter', 'rw-stops', () => (instance.getCanvas().style.cursor = 'pointer'))
+    instance.on('mouseleave', 'rw-stops', () => (instance.getCanvas().style.cursor = ''))
+    map.current = instance
+    return () => {
+      instance.remove()
+      map.current = null
+    }
+    // Theme changes swap the style below instead of rebuilding the map.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    map.current?.setStyle(STYLE[theme])
+  }, [theme])
+
+  function addLayers(instance: MapLibreMap) {
+    const { depot: d, stops: s, route: r, mode3d: m3 } = latest.current
+    const dark = theme === 'dark'
+    instance.addSource('rw-route', { type: 'geojson', data: lineGeoJSON(r) })
+    instance.addSource('rw-stops', { type: 'geojson', data: stopsGeoJSON(s) })
+    instance.addSource('rw-depot', { type: 'geojson', data: pointGeoJSON(d) })
+    if (instance.getSource('openmaptiles')) {
+      instance.addLayer({
+        id: 'rw-buildings',
+        type: 'fill-extrusion',
+        source: 'openmaptiles',
+        'source-layer': 'building',
+        minzoom: 13,
+        layout: { visibility: m3 ? 'visible' : 'none' },
+        paint: {
+          'fill-extrusion-color': dark ? '#1e2a44' : '#dbe4ee',
+          'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6],
+          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+          'fill-extrusion-opacity': 0.85,
+        },
+      })
+    }
+    instance.addLayer({
+      id: 'rw-route-casing',
+      type: 'line',
+      source: 'rw-route',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': dark ? '#0b1220' : '#ffffff', 'line-width': 9, 'line-opacity': 0.9 },
+    })
+    instance.addLayer({
+      id: 'rw-route',
+      type: 'line',
+      source: 'rw-route',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: {
+        'line-color': BRAND,
+        'line-width': 4.5,
+        // Estimates are dashed: a straight line must never look like a road.
+        'line-dasharray': r?.estimated ? [1.5, 1.5] : [1, 0],
+      },
+    })
+    instance.addLayer({
+      id: 'rw-stops',
+      type: 'circle',
+      source: 'rw-stops',
+      paint: {
+        'circle-radius': ['case', ['get', 'selected'], 10, 6],
+        'circle-color': ['case', ['get', 'selected'], BRAND, '#94a3b8'],
+        'circle-stroke-color': dark ? '#0b1220' : '#ffffff',
+        'circle-stroke-width': 2.5,
+      },
+    })
+    instance.addLayer({
+      id: 'rw-stop-numbers',
+      type: 'symbol',
+      source: 'rw-stops',
+      layout: {
+        'text-field': ['get', 'seq'],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': 11,
+        'text-allow-overlap': true,
+      },
+      paint: { 'text-color': '#ffffff' },
+    })
+    instance.addLayer({
+      id: 'rw-depot',
+      type: 'circle',
+      source: 'rw-depot',
+      paint: {
+        'circle-radius': 11,
+        'circle-color': dark ? '#e2e8f0' : '#0f172a',
+        'circle-stroke-color': '#06b6d4',
+        'circle-stroke-width': 3,
+      },
+    })
+  }
+
+  // Keep sources in sync with props.
+  useEffect(() => {
+    const instance = map.current
+    if (!instance?.isStyleLoaded() || !instance.getSource('rw-stops')) return
+    ;(instance.getSource('rw-stops') as GeoJSONSource).setData(stopsGeoJSON(stops))
+    ;(instance.getSource('rw-depot') as GeoJSONSource).setData(pointGeoJSON(depot))
+    ;(instance.getSource('rw-route') as GeoJSONSource).setData(lineGeoJSON(route))
+    instance.setPaintProperty('rw-route', 'line-dasharray', route?.estimated ? [1.5, 1.5] : [1, 0])
+  }, [stops, depot, route])
+
+  // 2D / 3D.
+  useEffect(() => {
+    const instance = map.current
+    if (!instance) return
+    if (instance.getLayer('rw-buildings')) {
+      instance.setLayoutProperty('rw-buildings', 'visibility', mode3d ? 'visible' : 'none')
+    }
+    instance.easeTo({ pitch: mode3d ? 55 : 0, bearing: mode3d ? -20 : 0, duration: reducedMotion() ? 0 : 900 })
+  }, [mode3d])
+
+  // Fit to everything on request.
+  useEffect(() => {
+    const instance = map.current
+    const { depot: d, stops: s, route: r } = latest.current
+    if (!instance) return
+    const bounds = new LngLatBounds()
+    if (d) bounds.extend([d.lng, d.lat])
+    s.forEach((p) => bounds.extend([p.lng, p.lat]))
+    r?.coordinates.forEach((c) => bounds.extend([c[0], c[1]]))
+    if (bounds.isEmpty()) return
+    instance.fitBounds(bounds, { padding: 80, maxZoom: 15, duration: reducedMotion() ? 0 : 1000 })
+  }, [fitKey])
+
+  return (
+    <div
+      ref={container}
+      role="application"
+      aria-label="Route planner map. The list of deliveries in the side panel has the same information."
+      className="h-full w-full"
+    />
+  )
+}

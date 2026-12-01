@@ -72,3 +72,18 @@ export function formatNumber(value: string | number | null | undefined): string 
   if (value === null || value === undefined || value === '') return '—'
   return number.format(Number(value))
 }
+
+/** 850 → "850 m", 5200 → "5.2 km". */
+export function formatDistance(meters: number | null | undefined): string {
+  if (meters === null || meters === undefined) return '—'
+  if (meters < 1000) return `${Math.round(meters)} m`
+  return `${(meters / 1000).toFixed(1)} km`
+}
+
+/** 1980 → "33 min", 3900 → "1 h 05 min". */
+export function formatDuration(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) return '—'
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes} min`
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`
+}

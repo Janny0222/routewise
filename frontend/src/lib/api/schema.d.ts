@@ -474,6 +474,40 @@ export interface paths {
         patch: operations["change_member_role_api_v1_workspaces__workspace_id__members__user_id__patch"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/routing/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Access */
+        post: operations["check_access_api_v1_workspaces__workspace_id__routing_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/routing/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_api_v1_workspaces__workspace_id__routing_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/settings": {
         parameters: {
             query?: never;
@@ -627,6 +661,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccessOut */
+        AccessOut: {
+            /** Estimated */
+            estimated: boolean;
+            /** Stops */
+            stops: components["schemas"]["StopAccess"][];
+            /** Unreachable Count */
+            unreachable_count: number;
+        };
         /** Body_import_deliveries_api_v1_workspaces__workspace_id__deliveries_import_post */
         Body_import_deliveries_api_v1_workspaces__workspace_id__deliveries_import_post: {
             /** File */
@@ -964,6 +1007,23 @@ export interface components {
             id: string;
             role: components["schemas"]["Role"];
         };
+        /** Leg */
+        Leg: {
+            /** Distance M */
+            distance_m: number;
+            /** Duration S */
+            duration_s: number;
+        };
+        /** LineString */
+        LineString: {
+            /** Coordinates */
+            coordinates: number[][];
+            /**
+             * Type
+             * @default LineString
+             */
+            type?: string;
+        };
         /** LocateOut */
         LocateOut: {
             /** Candidates */
@@ -1057,6 +1117,33 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** PreviewIn */
+        PreviewIn: {
+            /** Delivery Ids */
+            delivery_ids: string[];
+            /**
+             * Return To Depot
+             * @default true
+             */
+            return_to_depot?: boolean;
+            /**
+             * Warehouse Id
+             * Format: uuid
+             */
+            warehouse_id: string;
+        };
+        /** PreviewOut */
+        PreviewOut: {
+            /** Distance M */
+            distance_m: number;
+            /** Duration S */
+            duration_s: number;
+            /** Estimated */
+            estimated: boolean;
+            geometry: components["schemas"]["LineString"];
+            /** Legs */
+            legs: components["schemas"]["Leg"][];
+        };
         /**
          * Priority
          * @enum {string}
@@ -1097,6 +1184,36 @@ export interface components {
             /** Reason */
             reason: string | null;
             to_status: components["schemas"]["DeliveryStatus"];
+        };
+        /** StopAccess */
+        StopAccess: {
+            /**
+             * Delivery Id
+             * Format: uuid
+             */
+            delivery_id: string;
+            /** From Depot M */
+            from_depot_m: number | null;
+            /** From Depot S */
+            from_depot_s: number | null;
+            /** Issue */
+            issue: string | null;
+            /** Reachable */
+            reachable: boolean;
+            /** To Depot M */
+            to_depot_m: number | null;
+            /** To Depot S */
+            to_depot_s: number | null;
+        };
+        /** StopsIn */
+        StopsIn: {
+            /** Delivery Ids */
+            delivery_ids: string[];
+            /**
+             * Warehouse Id
+             * Format: uuid
+             */
+            warehouse_id: string;
         };
         /** UserOut */
         UserOut: {
@@ -2581,6 +2698,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_access_api_v1_workspaces__workspace_id__routing_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_v1_workspaces__workspace_id__routing_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewOut"];
                 };
             };
             /** @description Validation Error */

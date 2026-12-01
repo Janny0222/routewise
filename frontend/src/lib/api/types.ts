@@ -54,3 +54,8 @@ export type LocateResult = Schemas['LocateOut']
 export type CsvPreview = Schemas['CsvPreviewOut']
 export type CsvImportResult = Schemas['CsvImportOut']
 export type CsvRow = Schemas['CsvRowOut']
+
+// Routing (Phase 5)
+export type RoadAccess = Schemas['AccessOut']
+export type StopAccess = Schemas['StopAccess']
+export type RoutePreview = Schemas['PreviewOut']
