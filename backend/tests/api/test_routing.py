@@ -247,3 +247,29 @@ async def test_duplicate_stops_are_refused(client: AsyncClient, setup: dict[str,
     response = await check(client, setup, ["MS-1", "MS-1"])
 
     assert response.status_code == 422
+
+
+class RejectingRouter(FakeRoadRouter):
+    """ORS answers 4xx when a point can't be snapped to any road."""
+
+    async def route(self, waypoints: list[LngLat]) -> RouteGeometry:
+        from app.integrations.routing.base import RoutingError
+
+        raise RoutingError("Could not find routable point", "bad_request")
+
+
+async def test_unroutable_point_is_a_clear_422_not_a_retry_prompt(
+    app: FastAPI, client: AsyncClient, setup: dict[str, Any]
+) -> None:
+    app.state.router = RejectingRouter()
+
+    response = await client.post(
+        f"/api/v1/workspaces/{setup['ws']}/routing/preview",
+        json={"warehouse_id": setup["depot"], "delivery_ids": [setup["ids"]["MS-1"]]},
+        headers=csrf_headers(client),
+    )
+
+    assert response.status_code == 422
+    body = response.json()["error"]
+    assert body["code"] == "ROUTE_NOT_POSSIBLE"
+    assert "try again" not in body["message"].lower()

@@ -1,5 +1,15 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Box, ChevronLeft, ChevronRight, Info, Maximize, Route, ShieldCheck } from 'lucide-react'
+import {
+  Box,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Info,
+  Maximize,
+  Route,
+  ShieldCheck,
+} from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { NativeSelect } from '@/components/NativeSelect'
@@ -87,11 +97,12 @@ export function PlannerPage() {
       })).data,
     onSuccess: () => setFitKey((k) => k + 1),
   })
-  // Results describe a specific selection; hide them once it changes.
-  const [resultKey, setResultKey] = useState('')
-  const fresh = resultKey === selectionKey
-  const access = fresh ? check.data : undefined
-  const route = fresh ? preview.data : undefined
+  // Each result describes the selection it was run for; hide it once that changes.
+  // (One key per result: a newer preview must not revive an older check.)
+  const [checkKey, setCheckKey] = useState('')
+  const [previewKey, setPreviewKey] = useState('')
+  const access = checkKey === selectionKey ? check.data : undefined
+  const route = previewKey === selectionKey ? preview.data : undefined
   const seqOf = new Map(route ? selected.map((id, i) => [id, i + 1]) : [])
   const accessOf = new Map(access?.stops.map((s) => [s.delivery_id, s]) ?? [])
 
@@ -107,7 +118,7 @@ export function PlannerPage() {
     }))
 
   return (
-    <div className="fixed inset-x-0 top-14 bottom-14 lg:bottom-0">
+    <div className="fixed inset-x-0 top-14 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-0">
       <Suspense fallback={<Skeleton className="h-full w-full rounded-none" />}>
         <PlannerMap
           depot={depot ? { lng: depot.lng as number, lat: depot.lat as number, name: depot.name } : null}
@@ -133,21 +144,50 @@ export function PlannerPage() {
         </Button>
       </div>
 
+      {/*
+        Desktop: a floating panel on the left; collapsed, it slides away leaving a strip
+        with the toggle. Phone: a bottom sheet over the map; collapsed, only its header
+        shows. Whatever is hidden is `inert` (out of the tab order and screen readers).
+      */}
       <aside
         aria-label="Plan settings"
         className={cn(
-          'glass absolute top-3 left-3 flex max-h-[calc(100%-1.5rem)] w-[min(24rem,calc(100%-1.5rem))] flex-col overflow-hidden rounded-2xl transition-transform duration-300',
-          !store.panelOpen && '-translate-x-[calc(100%+1rem)]',
+          'glass absolute z-10 flex flex-col overflow-hidden transition-transform duration-300',
+          'inset-x-0 bottom-0 max-h-[70%] rounded-t-2xl',
+          'lg:inset-x-auto lg:top-3 lg:bottom-auto lg:left-3 lg:max-h-[calc(100%-1.5rem)] lg:w-96 lg:rounded-2xl',
+          !store.panelOpen && 'max-lg:translate-y-[calc(100%-4.5rem)] lg:-translate-x-[calc(100%-3.25rem)]',
         )}
       >
-        <div className="border-b p-4">
-          <h1 className="text-lg font-bold tracking-tight">Route planner</h1>
-          <p className="text-muted-foreground mt-0.5 text-xs">
-            Check road access and preview a route. Automatic optimization arrives in the next update.
-          </p>
+        <div className="flex items-start gap-2 border-b p-4">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-bold tracking-tight">Route planner</h1>
+            <p className="text-muted-foreground mt-0.5 text-xs" inert={!store.panelOpen}>
+              Check road access and preview a route. Automatic optimization arrives in the next update.
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0"
+            aria-label={store.panelOpen ? 'Hide plan panel' : 'Show plan panel'}
+            aria-expanded={store.panelOpen}
+            onClick={() => store.setPanelOpen(!store.panelOpen)}
+          >
+            {store.panelOpen ? (
+              <>
+                <ChevronDown aria-hidden="true" className="lg:hidden" />
+                <ChevronLeft aria-hidden="true" className="max-lg:hidden" />
+              </>
+            ) : (
+              <>
+                <ChevronUp aria-hidden="true" className="lg:hidden" />
+                <ChevronRight aria-hidden="true" className="max-lg:hidden" />
+              </>
+            )}
+          </Button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto p-4">
+        <div className="flex-1 space-y-5 overflow-y-auto p-4" inert={!store.panelOpen}>
           {depots.isPending ? (
             <Skeleton className="h-10" />
           ) : !depot ? (
@@ -245,7 +285,7 @@ export function PlannerPage() {
           </section>
         </div>
 
-        <div className="space-y-3 border-t p-4">
+        <div className="space-y-3 border-t p-4" inert={!store.panelOpen}>
           <p className="text-sm font-semibold">
             {selected.length === 1 ? '1 stop' : `${selected.length} stops`}, {formatNumber(selectedWeight)} kg
           </p>
@@ -285,14 +325,20 @@ export function PlannerPage() {
               <Button
                 variant="outline"
                 disabled={!depot || selected.length === 0 || check.isPending}
-                onClick={() => check.mutate(undefined, { onSuccess: () => setResultKey(selectionKey) })}
+                onClick={() => {
+                  const key = selectionKey
+                  check.mutate(undefined, { onSuccess: () => setCheckKey(key) })
+                }}
               >
                 <ShieldCheck aria-hidden="true" />
                 Check road access
               </Button>
               <Button
                 disabled={!depot || selected.length === 0 || preview.isPending}
-                onClick={() => preview.mutate(undefined, { onSuccess: () => setResultKey(selectionKey) })}
+                onClick={() => {
+                  const key = selectionKey
+                  preview.mutate(undefined, { onSuccess: () => setPreviewKey(key) })
+                }}
               >
                 <Route aria-hidden="true" />
                 Preview route
@@ -301,18 +347,6 @@ export function PlannerPage() {
           )}
         </div>
       </aside>
-
-      <Button
-        variant="secondary"
-        size="icon"
-        className="glass absolute top-1/2 left-3 z-10 -translate-y-1/2"
-        style={{ left: store.panelOpen ? 'min(25rem, calc(100% - 3rem))' : '0.75rem' }}
-        aria-label={store.panelOpen ? 'Hide plan panel' : 'Show plan panel'}
-        aria-expanded={store.panelOpen}
-        onClick={() => store.setPanelOpen(!store.panelOpen)}
-      >
-        {store.panelOpen ? <ChevronLeft aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
-      </Button>
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 import {
+  AttributionControl,
   LngLatBounds,
   Map as MapLibreMap,
   NavigationControl,
@@ -79,12 +80,15 @@ function pointGeoJSON(depot: PlannerMapProps['depot']): FeatureCollection {
 export function PlannerMap({ depot, stops, route, mode3d, onToggleStop, fitKey }: PlannerMapProps) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibreMap | null>(null)
-  const latest = useRef({ depot, stops, route, mode3d })
-  const onToggle = useRef(onToggleStop)
   const theme = useResolvedTheme()
+  // Handlers registered once at mount read everything (theme included) from here, so a
+  // style reload after a theme switch draws our layers in the *new* theme's colours.
+  const latest = useRef({ depot, stops, route, mode3d, theme })
+  const onToggle = useRef(onToggleStop)
+  const styleTheme = useRef(theme)
 
   useLayoutEffect(() => {
-    latest.current = { depot, stops, route, mode3d }
+    latest.current = { depot, stops, route, mode3d, theme }
     onToggle.current = onToggleStop
   })
 
@@ -96,8 +100,12 @@ export function PlannerMap({ depot, stops, route, mode3d, onToggleStop, fitKey }
       style: STYLE[theme],
       center: [121.0244, 14.5995],
       zoom: 11,
-      attributionControl: { compact: true },
+      attributionControl: false,
     })
+    // Attribution is required by the tile licenses, so it must never sit under a panel:
+    // bottom-right beside the desktop side panel, top-left above the phone bottom sheet.
+    const wide = window.matchMedia('(min-width: 1024px)').matches
+    instance.addControl(new AttributionControl({ compact: true }), wide ? 'bottom-right' : 'top-left')
     instance.addControl(new NavigationControl({ visualizePitch: true }), 'bottom-right')
     instance.on('style.load', () => {
       addLayers(instance)
@@ -122,12 +130,16 @@ export function PlannerMap({ depot, stops, route, mode3d, onToggleStop, fitKey }
   }, [])
 
   useEffect(() => {
+    // Skip the style the map was just created with (no redundant reload on mount).
+    if (styleTheme.current === theme) return
+    styleTheme.current = theme
     map.current?.setStyle(STYLE[theme])
   }, [theme])
 
   function addLayers(instance: MapLibreMap) {
-    const { depot: d, stops: s, route: r, mode3d: m3 } = latest.current
-    const dark = theme === 'dark'
+    const { depot: d, stops: s, route: r, mode3d: m3, theme: t } = latest.current
+    const dark = t === 'dark'
+    if (container.current) container.current.dataset.drawnTheme = t
     instance.addSource('rw-route', { type: 'geojson', data: lineGeoJSON(r) })
     instance.addSource('rw-stops', { type: 'geojson', data: stopsGeoJSON(s) })
     instance.addSource('rw-depot', { type: 'geojson', data: pointGeoJSON(d) })
@@ -263,7 +275,8 @@ export function PlannerMap({ depot, stops, route, mode3d, onToggleStop, fitKey }
       ref={container}
       role="application"
       aria-label="Route planner map. The list of deliveries in the side panel has the same information."
-      className="h-full w-full"
+      // On phones the attribution sits top-left; drop it below the page's 2D/3D bar.
+      className="h-full w-full max-lg:[&_.maplibregl-ctrl-top-left]:mt-14"
     />
   )
 }

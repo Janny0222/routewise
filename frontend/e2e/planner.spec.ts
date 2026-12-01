@@ -56,6 +56,50 @@ test('check road access and preview a route on the planner map', async ({ page }
   await page.getByRole('button', { name: '3D' }).click()
   await page.getByRole('button', { name: 'Fit' }).click()
   await expect(map).toHaveAttribute('data-pitch', '55')
+
+  // Switching theme redraws our layers in the new theme's colours.
+  const toDark = page.getByRole('button', { name: 'Switch to dark mode' })
+  const toLight = page.getByRole('button', { name: 'Switch to light mode' })
+  const target = (await toDark.isVisible()) ? 'dark' : 'light'
+  await (target === 'dark' ? toDark : toLight).click()
+  await expect(map).toHaveAttribute('data-drawn-theme', target)
+  await expect(map).toHaveAttribute('data-route-points', '5')
   await page.screenshot({ path: 'e2e/artifacts/planner.png' })
   expect(consoleErrors).toEqual([])
+})
+
+test('phone layout keeps the map controls usable', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true })
+  const page = await context.newPage()
+  await page.goto('/register')
+  await page.getByLabel('Full name').fill('Phone Planner')
+  await page.getByLabel('Email').fill(`phone-planner-${run}@example.com`)
+  await page.getByLabel('Password').fill(`e2e-local-only-${run}`)
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await page.getByLabel('Workspace name').fill(`Phone Co ${run}`)
+  await page.getByRole('button', { name: 'Create workspace' }).click()
+  await expect(page).toHaveURL(/\/overview$/)
+  const ws = page.url().match(/\/w\/([^/]+)\//)?.[1]
+  await apiPost(page, `/workspaces/${ws}/warehouses`, { name: 'Hub', address: 'Pasig', lat: 14.5794, lng: 121.0819 })
+
+  await page.goto(`/w/${ws}/planner`)
+  const map = page.getByRole('application', { name: /Route planner map/ })
+  // Required map attribution stays on screen, above the bottom sheet, and covers no control.
+  const attribution = page.locator('.maplibregl-ctrl-attrib')
+  await expect(attribution).toBeVisible()
+  const box = (await attribution.boundingBox())!
+  expect(box.y).toBeLessThan(200)
+  const threeD = page.getByRole('button', { name: '3D' })
+  const covered = await threeD.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+    return !(top && el.contains(top))
+  })
+  expect(covered).toBe(false)
+  await threeD.click({ timeout: 5000, trial: false })
+  await expect(map).toHaveAttribute('data-pitch', '55')
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+  await page.screenshot({ path: 'e2e/artifacts/planner-mobile.png' })
+  await context.close()
 })

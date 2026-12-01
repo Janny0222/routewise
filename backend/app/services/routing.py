@@ -79,6 +79,14 @@ class RoutingGateway:
                         "ROUTING_RATE_LIMITED",
                         "The road-routing service asked us to slow down. Try again in a minute.",
                     ) from exc
+                if exc.kind == "bad_request":
+                    # Usually a pin no road reaches. Retrying won't help (and spends budget).
+                    raise AppError(
+                        422,
+                        "ROUTE_NOT_POSSIBLE",
+                        "A road route can't be made through these stops. Run \"Check road "
+                        'access" to find the stop no road reaches, then fix its pin.',
+                    ) from exc
                 raise AppError(
                     503,
                     "ROUTING_UNAVAILABLE",

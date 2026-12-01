@@ -132,3 +132,45 @@ describe('PlannerPage', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Check road access' })).not.toBeInTheDocument())
   })
 })
+
+describe('PlannerPage review fixes', () => {
+  const reachableA = {
+    estimated: true,
+    unreachable_count: 0,
+    stops: [{ delivery_id: 'd-a', from_depot_m: 1000, from_depot_s: 100, to_depot_m: 1000, to_depot_s: 100, reachable: true, issue: null }],
+  }
+  const previewAB = {
+    estimated: true, distance_m: 9000, duration_s: 900,
+    geometry: { type: 'LineString', coordinates: [[121.08, 14.58], [121.05, 14.6], [121.08, 14.58]] },
+    legs: [],
+  }
+
+  it('never shows a road check that was run for a different selection', async () => {
+    server.use(
+      http.post(apiUrl(`${base}/routing/check`), () => HttpResponse.json(reachableA)),
+      http.post(apiUrl(`${base}/routing/preview`), () => HttpResponse.json(previewAB)),
+    )
+    const { user } = setup()
+
+    const list = await screen.findByRole('group', { name: 'Deliveries to route' })
+    await user.click(within(list).getByRole('checkbox', { name: /MS-A/ }))
+    await user.click(screen.getByRole('button', { name: 'Check road access' }))
+    await screen.findByText('Every stop is reachable from the depot.')
+    await user.click(within(list).getByRole('checkbox', { name: /MS-B/ }))
+    await user.click(screen.getByRole('button', { name: 'Preview route' }))
+    await screen.findByRole('region', { name: 'Route preview' })
+
+    expect(screen.queryByText('Every stop is reachable from the depot.')).not.toBeInTheDocument()
+  })
+
+  it('takes a hidden panel out of the keyboard and screen-reader order', async () => {
+    const { user } = setup()
+
+    await screen.findByRole('group', { name: 'Deliveries to route' })
+    await user.click(screen.getByRole('button', { name: 'Hide plan panel' }))
+
+    // Only the header (with the button to reopen it) stays reachable.
+    expect(screen.getByRole('button', { name: 'Check road access', hidden: true }).closest('[inert]')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Show plan panel' }).closest('[inert]')).toBeNull()
+  })
+})
