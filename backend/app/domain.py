@@ -64,5 +64,39 @@ class GeoSource(StrEnum):
     FIXTURE = "fixture"
 
 
+class PlanStatus(StrEnum):
+    DRAFT = "draft"  # selections saved, no current result
+    OPTIMIZING = "optimizing"  # a job is queued or running
+    READY = "ready"  # has a completed result
+
+
+class JobStatus(StrEnum):
+    QUEUED = "queued"
+    PROCESSING = "processing"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+ACTIVE_JOB_STATUSES = frozenset({JobStatus.QUEUED, JobStatus.PROCESSING})
+
+
+class JobStage(StrEnum):
+    MATRIX = "matrix"
+    SOLVING = "solving"
+    GEOMETRY = "geometry"
+    SAVING = "saving"
+
+
+class RouteKind(StrEnum):
+    OPTIMIZED = "optimized"
+    BASELINE = "baseline"
+
+
+class GeometrySource(StrEnum):
+    ROAD = "road"
+    STRAIGHT_LINE_ESTIMATE = "straight_line_estimate"
+
+
 #: Deliveries in these states can still be edited or re-planned.
 EDITABLE_DELIVERY_STATUSES = frozenset({DeliveryStatus.PENDING, DeliveryStatus.PLANNED})

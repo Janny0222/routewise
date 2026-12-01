@@ -4,6 +4,15 @@ from app.models.activity import ActivityLog
 from app.models.delivery import Delivery, DeliveryStatusHistory
 from app.models.fleet import Driver, Vehicle, Warehouse
 from app.models.geo import ApiUsageDaily, GeocodingCache, RoutingPairCache
+from app.models.planning import (
+    OptimizationJob,
+    OptimizedRoute,
+    RoutePlan,
+    RoutePlanDelivery,
+    RoutePlanVehicle,
+    RouteStop,
+    UnassignedDelivery,
+)
 from app.models.user import PasswordResetToken, RefreshToken, User
 from app.models.workspace import (
     Workspace,
@@ -19,9 +28,16 @@ __all__ = [
     "DeliveryStatusHistory",
     "Driver",
     "GeocodingCache",
+    "OptimizationJob",
+    "OptimizedRoute",
     "PasswordResetToken",
     "RefreshToken",
+    "RoutePlan",
+    "RoutePlanDelivery",
+    "RoutePlanVehicle",
+    "RouteStop",
     "RoutingPairCache",
+    "UnassignedDelivery",
     "User",
     "Vehicle",
     "Warehouse",

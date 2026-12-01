@@ -12,6 +12,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -25,6 +26,7 @@ from app.models.fleet import coord_checks
 class Delivery(UUIDPkMixin, TimestampMixin, Base):
     __tablename__ = "deliveries"
     __table_args__ = (
+        UniqueConstraint("workspace_id", "id", name="uq_deliveries_workspace_id_id"),
         *coord_checks(),
         CheckConstraint("weight_kg >= 0", name="weight_non_negative"),
         CheckConstraint("volume_m3 IS NULL OR volume_m3 >= 0", name="volume_non_negative"),

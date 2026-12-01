@@ -1,0 +1,127 @@
+from datetime import datetime
+from typing import Annotated, Any
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from app.domain import GeometrySource, JobStage, JobStatus, PlanStatus
+
+PlanName = Annotated[str, Field(min_length=1, max_length=120)]
+DeliveryIds = Annotated[list[UUID], Field(min_length=1, max_length=100)]
+VehicleIds = Annotated[list[UUID], Field(min_length=1, max_length=20)]
+
+
+class PlanIn(BaseModel):
+    name: PlanName = "Route plan"
+    warehouse_id: UUID
+    delivery_ids: DeliveryIds  # in pick order — the baseline order
+    vehicle_ids: VehicleIds
+    allow_drops: bool = False
+
+
+class PlanPatch(BaseModel):
+    name: PlanName | None = None
+    warehouse_id: UUID | None = None
+    delivery_ids: DeliveryIds | None = None
+    vehicle_ids: VehicleIds | None = None
+    allow_drops: bool | None = None
+
+
+class JobOut(BaseModel):
+    id: UUID
+    route_plan_id: UUID
+    status: JobStatus
+    stage: JobStage | None
+    error_code: str | None
+    error_message: str | None
+    time_limit_s: int | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class PlanOut(BaseModel):
+    id: UUID
+    name: str
+    warehouse_id: UUID
+    allow_drops: bool
+    status: PlanStatus
+    delivery_ids: list[UUID]
+    vehicle_ids: list[UUID]
+    #: The queued/running job, if any (the planner resumes polling it after a reload).
+    active_job: JobOut | None
+    #: The most recent finished job (completed, failed or cancelled).
+    last_job: JobOut | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class StopOut(BaseModel):
+    delivery_id: UUID
+    reference: str
+    seq: int
+    leg_distance_m: int
+    leg_duration_s: int
+    load_after_kg: float
+
+
+class RouteOut(BaseModel):
+    vehicle_id: UUID
+    vehicle_name: str
+    capacity_kg: float
+    distance_m: int
+    drive_s: int
+    service_s: int
+    load_kg: float
+    fuel_l: float
+    cost_centavos: int
+    geometry: dict[str, Any]
+    geometry_source: GeometrySource
+    stops: list[StopOut]
+
+
+class RouteSetOut(BaseModel):
+    distance_m: int
+    duration_s: int  # drive + service
+    cost_centavos: int
+    served: int
+    routes: list[RouteOut]
+
+
+class UnassignedOut(BaseModel):
+    delivery_id: UUID
+    reference: str
+    reason_code: str
+    detail: str | None
+
+
+class Triple(BaseModel):
+    """Baseline, optimized, and optimized − baseline (negative = less)."""
+
+    baseline: int
+    optimized: int
+    delta: int
+
+
+class ComparisonOut(BaseModel):
+    distance_m: Triple
+    duration_s: Triple
+    cost_centavos: Triple
+    served: Triple
+    #: False when the two sides serve a different number of deliveries.
+    like_for_like: bool
+
+
+class ResultsOut(BaseModel):
+    job_id: UUID
+    #: True when the plan's selection changed after this result was computed.
+    stale: bool
+    solver_status: str | None
+    time_limit_s: int | None
+    wall_ms: int | None
+    finished_at: datetime | None
+    optimized: RouteSetOut
+    baseline: RouteSetOut
+    comparison: ComparisonOut
+    unassigned: list[UnassignedOut]
+    baseline_unassigned: list[UnassignedOut]

@@ -37,6 +37,7 @@ class Warehouse(UUIDPkMixin, TimestampMixin, Base):
 
     __tablename__ = "warehouses"
     __table_args__ = (
+        UniqueConstraint("workspace_id", "id", name="uq_warehouses_workspace_id_id"),
         *coord_checks(),
         Index(
             "uq_warehouses_default",
@@ -79,6 +80,7 @@ class Driver(UUIDPkMixin, TimestampMixin, Base):
 class Vehicle(UUIDPkMixin, TimestampMixin, Base):
     __tablename__ = "vehicles"
     __table_args__ = (
+        UniqueConstraint("workspace_id", "id", name="uq_vehicles_workspace_id_id"),
         # Composite FK: the database itself refuses a driver from another workspace.
         ForeignKeyConstraint(
             ["workspace_id", "driver_id"],

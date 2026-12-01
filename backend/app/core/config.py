@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     ors_profile: str = "driving-car"
     max_matrix_locations: int = Field(default=32, ge=2, le=58)  # 58² < 3,500 cells
     max_route_waypoints: int = Field(default=50, ge=2, le=50)
+    # Optimization caps (architecture doc §A demo limits): 30 stops → ≤ 32 matrix points.
+    max_stops_per_optimization: int = Field(default=30, ge=1, le=30)
+    max_vehicles_per_optimization: int = Field(default=5, ge=1, le=20)
     routing_matrix_daily_budget: int = Field(default=250, ge=0)
     routing_matrix_workspace_daily_budget: int = Field(default=100, ge=0)
     routing_directions_daily_budget: int = Field(default=1000, ge=0)
