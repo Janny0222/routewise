@@ -3,6 +3,7 @@ import { CostsTab } from './CostsTab'
 import { GeneralTab } from './GeneralTab'
 import { MembersTab } from './MembersTab'
 import { SettingsPage } from './SettingsPage'
+import { UsageTab } from './UsageTab'
 
 /** `/w/:workspaceId/settings/*` — each tab has its own URL so links can point at it. */
 export const settingsRoutes: RouteObject = {
@@ -13,5 +14,6 @@ export const settingsRoutes: RouteObject = {
     { path: 'general', element: <GeneralTab /> },
     { path: 'costs', element: <CostsTab /> },
     { path: 'members', element: <MembersTab /> },
+    { path: 'usage', element: <UsageTab /> },
   ],
 }

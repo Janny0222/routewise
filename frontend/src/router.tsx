@@ -136,6 +136,10 @@ const appRoutes: RouteObject[] = [
                 path: 'members',
                 ...page(async () => ({ Component: (await import('@/features/settings/MembersTab')).MembersTab })),
               },
+              {
+                path: 'usage',
+                ...page(async () => ({ Component: (await import('@/features/settings/UsageTab')).UsageTab })),
+              },
             ],
           },
         ],

@@ -1,12 +1,14 @@
 import { NavLink, Outlet } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { useCurrentWorkspace } from '@/features/workspaces/context'
+import { canReadUsage } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 
 const tabs = [
   { to: 'general', label: 'General' },
   { to: 'costs', label: 'Costs' },
   { to: 'members', label: 'Members' },
+  { to: 'usage', label: 'Usage', show: canReadUsage },
 ]
 
 export function SettingsPage() {
@@ -15,7 +17,7 @@ export function SettingsPage() {
     <>
       <PageHeader title="Workspace settings" description={workspace.name} />
       <nav aria-label="Settings sections" className="mb-6 flex gap-1 overflow-x-auto border-b">
-        {tabs.map((tab) => (
+        {tabs.filter((tab) => !tab.show || tab.show(workspace.role)).map((tab) => (
           <NavLink
             key={tab.to}
             to={tab.to}

@@ -6,6 +6,7 @@ import type { Workspace } from '@/lib/api/types'
 import { cn } from '@/lib/utils'
 import { useUiStore } from '@/stores/ui'
 import { homeSegment, navItemsFor, workspacePath } from './nav-items'
+import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { ThemeToggle } from './ThemeToggle'
 import { UserMenu } from './UserMenu'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
@@ -63,6 +64,7 @@ export function TopNav({ workspace }: { workspace: Workspace }) {
           >
             <Search aria-hidden="true" />
           </Button>
+          <NotificationBell workspaceId={workspace.id} />
           <ThemeToggle />
           <UserMenu workspaceId={workspace.id} />
         </div>

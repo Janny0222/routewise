@@ -34,3 +34,9 @@ export function assignableRoles(actor: Role): Role[] {
 /** Create and edit depots, fleet and deliveries (owner, admin, dispatcher). */
 export const canWriteResources = (role: Role) =>
   role === 'owner' || role === 'admin' || role === 'dispatcher'
+
+/** Reports: everyone but drivers (backend `reports.read`). */
+export const canReadReports = (role: Role) => role !== 'driver'
+
+/** Provider API usage: owner, admin, dispatcher (backend `usage.read`). */
+export const canReadUsage = (role: Role) => role === 'owner' || role === 'admin' || role === 'dispatcher'

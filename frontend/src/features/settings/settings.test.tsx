@@ -241,3 +241,61 @@ describe('AcceptInvitationPage', () => {
     expect(screen.getByText(/signed in as jan@example.com/i)).toBeInTheDocument()
   })
 })
+
+describe('Usage tab', () => {
+  function serveUsage(today: { status: string; workspace_used: number; workspace_budget: number }[]) {
+    server.use(
+      http.get(apiUrl(`/workspaces/${ws.id}/usage`), () =>
+        HttpResponse.json({
+          from: '2026-11-26',
+          to: '2026-12-02',
+          days: [
+            { day: '2026-12-02', provider: 'ors', endpoint: 'matrix', requests: 80, cache_hits: 12, errors: 1, rate_limited: 0 },
+          ],
+          today: today.map((t, i) => ({
+            provider: 'ors',
+            endpoint: ['matrix', 'directions', 'search'][i],
+            global_used: t.workspace_used,
+            global_budget: 1000,
+            ...t,
+          })),
+        }),
+      ),
+    )
+  }
+
+  it("shows today's use against the budget, with warnings", async () => {
+    serveUsage([
+      { status: 'warning', workspace_used: 80, workspace_budget: 100 },
+      { status: 'exhausted', workspace_used: 400, workspace_budget: 400 },
+      { status: 'ok', workspace_used: 3, workspace_budget: 200 },
+    ])
+    open('usage', 'dispatcher')
+
+    const meters = await screen.findByRole('list', { name: 'Today’s provider budgets' })
+    expect(within(meters).getByText('80 of 100 today')).toBeInTheDocument()
+    expect(within(meters).getByText('Close to today’s limit.')).toBeInTheDocument()
+    expect(
+      within(meters).getByText('Today’s limit is used up — new requests fall back or wait until midnight UTC.'),
+    ).toBeInTheDocument()
+    expect(within(meters).getByText('3 of 200 today')).toBeInTheDocument()
+    const table = screen.getByRole('table', { name: 'Daily provider calls' })
+    expect(within(table).getByText('Road distances (matrix)')).toBeInTheDocument()
+    expect(within(table).getByText('80')).toBeInTheDocument()
+    expect(screen.getByText('Days are UTC — provider quotas reset at midnight UTC.')).toBeInTheDocument()
+  })
+
+  it('is hidden from viewers', async () => {
+    open('general', 'viewer')
+
+    const nav = await screen.findByRole('navigation', { name: 'Settings sections' })
+    expect(within(nav).queryByRole('link', { name: 'Usage' })).not.toBeInTheDocument()
+  })
+
+  it('is listed for dispatchers', async () => {
+    open('general', 'dispatcher')
+
+    const nav = await screen.findByRole('navigation', { name: 'Settings sections' })
+    expect(within(nav).getByRole('link', { name: 'Usage' })).toBeInTheDocument()
+  })
+})
