@@ -126,6 +126,7 @@ Seeded Metro Manila problem (seed 7), straight-line matrix, measured 2026-12-02:
 |---|---|---|---|---|
 | Docker, 0.1 CPU (stand-in for Render free) | 10.1 s | 141.4 km | 403.1 km | yes |
 | Docker, 1 CPU | 10.0 s | 136.4 km | 403.1 km | yes |
+| Docker, 0.1 CPU, with 2–4 h delivery windows (`--windows`) | 10.2 s | 168.6 km | 379.8 km | yes |
 
 Target: ≤ 15 s for 30 stops / 5 vehicles. Peak memory 48 MB; importing OR-Tools takes ~4 s at 0.1 CPU, paid once when the worker starts. To be re-measured on the real host in Phase 8.
 

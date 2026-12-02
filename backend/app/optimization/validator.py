@@ -34,7 +34,9 @@ def validate(problem: Problem, solution: Solution) -> None:
         if not route.stop_ids:
             raise ResultInvalid(f"route for {route.vehicle_id} is empty")
         try:
-            expected = build_route(problem, route.vehicle_id, route.stop_ids)
+            # Re-drive the route from its reported departure: roads, windows, working
+            # day and span are all re-checked from the matrix, not taken from the solver.
+            expected = build_route(problem, route.vehicle_id, route.stop_ids, route.start_s)
         except ValueError as exc:
             raise ResultInvalid(f"route for {route.vehicle_id}: {exc}") from exc
         if expected != route:

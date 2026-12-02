@@ -23,7 +23,15 @@ from app.optimization.validator import validate
 DEPOT = LngLat(121.0819, 14.5794)  # Pasig
 
 
-def make_problem(stops: int, vehicles: int, time_limit_s: int, seed: int) -> Problem:
+def _window(rng: random.Random) -> tuple[int, int]:
+    """A 2-4 hour delivery window starting between 08:00 and 14:00."""
+    start = rng.randint(8 * 4, 14 * 4) * 900
+    return start, start + rng.randint(8, 16) * 900
+
+
+def make_problem(
+    stops: int, vehicles: int, time_limit_s: int, seed: int, windows: bool = False
+) -> Problem:
     rng = random.Random(seed)  # noqa: S311 — reproducible test data, not security
     points = [DEPOT] + [
         LngLat(rng.uniform(120.98, 121.11), rng.uniform(14.50, 14.70)) for _ in range(stops)
@@ -36,7 +44,12 @@ def make_problem(stops: int, vehicles: int, time_limit_s: int, seed: int) -> Pro
         duration.append([round(m / (URBAN_SPEED_KMH / 3.6)) for m in meters])
     return Problem(
         stops=[
-            Stop(id=f"S{i + 1}", demand_g=rng.randint(5, 80) * 1000, service_s=300)
+            Stop(
+                id=f"S{i + 1}",
+                demand_g=rng.randint(5, 80) * 1000,
+                service_s=300,
+                window=_window(rng) if windows else None,
+            )
             for i in range(stops)
         ],
         vehicles=[Vehicle(id=f"V{v + 1}", capacity_g=400_000) for v in range(vehicles)],
@@ -53,9 +66,10 @@ def main() -> None:
     parser.add_argument("--vehicles", type=int, default=5)
     parser.add_argument("--time-limit", type=int, default=10)
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--windows", action="store_true", help="give each stop a 2-4 h window")
     args = parser.parse_args()
 
-    problem = make_problem(args.stops, args.vehicles, args.time_limit, args.seed)
+    problem = make_problem(args.stops, args.vehicles, args.time_limit, args.seed, args.windows)
     started = time.monotonic()
     solution = solve(problem)
     wall_ms = int((time.monotonic() - started) * 1000)
@@ -73,6 +87,7 @@ def main() -> None:
                 "vehicles": args.vehicles,
                 "time_limit_s": args.time_limit,
                 "seed": args.seed,
+                "windows": args.windows,
                 "status": solution.status,
                 "wall_ms": wall_ms,
                 "routes_used": len(solution.routes),
