@@ -26,6 +26,7 @@ from app.core.config import Settings
 from app.core.errors import AppError, conflict, not_found
 from app.db.base import new_id
 from app.domain import (
+    DISPATCHED_PLAN_STATUSES,
     EDITABLE_DELIVERY_STATUSES,
     GeometrySource,
     JobStage,
@@ -56,6 +57,7 @@ from app.optimization.validator import ResultInvalid, validate
 from app.repositories import activity
 from app.services import route_plans
 from app.services.context import WorkspaceContext
+from app.services.dispatch import fingerprint
 from app.services.routing import RoutingGateway
 
 log = structlog.get_logger(__name__)
@@ -113,6 +115,8 @@ async def submit(
                 422, "IDEMPOTENCY_KEY_REUSED", "This request key was used for another plan."
             )
         return existing
+    if plan.status in DISPATCHED_PLAN_STATUSES:
+        raise conflict("PLAN_PUBLISHED", "Published plans can't be changed — unpublish first.")
     if await route_plans.has_active_job(db, plan.id):
         raise conflict("JOB_ACTIVE", "This plan is already being optimized.")
     delivery_ids, vehicle_ids = await route_plans.selection(db, plan)
@@ -597,6 +601,12 @@ async def _process(
                 for u in missing
             )
         job.solver_status = solution.status
+        # What each delivery looked like when solved, so publishing can refuse results
+        # whose deliveries changed since (new dict: JSONB changes need reassignment).
+        job.solver_params = {
+            **job.solver_params,
+            "inputs": {str(d.id): fingerprint(d) for d in active},
+        }
         job.objective_value = solution.objective
         job.wall_ms = solution.wall_ms
         await _finish(db, job, JobStatus.COMPLETED)

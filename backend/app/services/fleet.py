@@ -15,7 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import AppError, conflict, not_found
 from app.db.base import new_id
 from app.domain import GeoSource
-from app.models import Driver, Vehicle, Warehouse
+from app.models import Driver, Vehicle, Warehouse, WorkspaceMember
+from app.permissions import Role
 from app.repositories import activity
 from app.schemas.fleet import (
     DriverIn,
@@ -138,11 +139,40 @@ async def delete_warehouse(db: AsyncSession, ctx: WorkspaceContext, warehouse_id
 # --- drivers -----------------------------------------------------------------------
 
 
+async def _check_driver_account(db: AsyncSession, workspace_id: UUID, user_id: UUID) -> None:
+    """A driver record may link only to a member of this workspace with the Driver role."""
+    role = await db.scalar(
+        select(WorkspaceMember.role).where(
+            WorkspaceMember.workspace_id == workspace_id, WorkspaceMember.user_id == user_id
+        )
+    )
+    if role != Role.DRIVER:
+        raise AppError(
+            422,
+            "NOT_A_DRIVER_MEMBER",
+            "Link a member of this workspace who has the Driver role.",
+        )
+
+
+async def _commit_driver(db: AsyncSession) -> None:
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        if "uq_drivers_user" in str(exc.orig):
+            raise conflict(
+                "DRIVER_ACCOUNT_TAKEN", "That account is already linked to another driver."
+            ) from None
+        raise
+
+
 async def create_driver(db: AsyncSession, ctx: WorkspaceContext, data: DriverIn) -> Driver:
+    if data.user_id is not None:
+        await _check_driver_account(db, ctx.workspace.id, data.user_id)
     driver = Driver(id=new_id(), workspace_id=ctx.workspace.id, **data.model_dump())
     db.add(driver)
     _log(ctx, db, "created", "driver", driver.id)
-    await db.commit()
+    await _commit_driver(db)
     await db.refresh(driver)
     return driver
 
@@ -151,9 +181,12 @@ async def update_driver(
     db: AsyncSession, ctx: WorkspaceContext, driver_id: UUID, data: DriverUpdate
 ) -> Driver:
     driver = await get_active(db, Driver, ctx.workspace.id, driver_id, "Driver")
-    _apply(driver, data.model_dump(exclude_unset=True))
+    changes = data.model_dump(exclude_unset=True)
+    if changes.get("user_id") is not None:
+        await _check_driver_account(db, ctx.workspace.id, changes["user_id"])
+    _apply(driver, changes)
     _log(ctx, db, "updated", "driver", driver.id)
-    await db.commit()
+    await _commit_driver(db)
     await db.refresh(driver)
     return driver
 

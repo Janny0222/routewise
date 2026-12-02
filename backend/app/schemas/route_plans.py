@@ -1,10 +1,18 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from app.domain import GeometrySource, JobStage, JobStatus, PlanStatus
+from app.domain import (
+    FailureReason,
+    GeometrySource,
+    JobStage,
+    JobStatus,
+    PlanStatus,
+    RouteStatus,
+    StopStatus,
+)
 
 PlanName = Annotated[str, Field(min_length=1, max_length=120)]
 DeliveryIds = Annotated[list[UUID], Field(min_length=1, max_length=100)]
@@ -52,20 +60,42 @@ class PlanOut(BaseModel):
     active_job: JobOut | None
     #: The most recent finished job (completed, failed or cancelled).
     last_job: JobOut | None
+    plan_date: date | None
+    published_at: datetime | None
     created_at: datetime
     updated_at: datetime
 
 
+class Assignment(BaseModel):
+    vehicle_id: UUID
+    driver_id: UUID
+
+
+class PublishIn(BaseModel):
+    plan_date: date
+    assignments: Annotated[list[Assignment], Field(min_length=1, max_length=20)]
+
+
+class AssignIn(BaseModel):
+    driver_id: UUID
+
+
 class StopOut(BaseModel):
+    stop_id: UUID
     delivery_id: UUID
     reference: str
     seq: int
     leg_distance_m: int
     leg_duration_s: int
     load_after_kg: float
+    status: StopStatus
+    failure_reason: FailureReason | None
+    note: str | None
+    completed_at: datetime | None
 
 
 class RouteOut(BaseModel):
+    route_id: UUID
     vehicle_id: UUID
     vehicle_name: str
     capacity_kg: float
@@ -77,6 +107,11 @@ class RouteOut(BaseModel):
     cost_centavos: int
     geometry: dict[str, Any]
     geometry_source: GeometrySource
+    driver_id: UUID | None
+    driver_name: str | None
+    status: RouteStatus
+    started_at: datetime | None
+    completed_at: datetime | None
     stops: list[StopOut]
 
 

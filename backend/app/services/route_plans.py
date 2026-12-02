@@ -16,6 +16,7 @@ from app.core.config import Settings
 from app.core.errors import AppError, conflict, not_found
 from app.domain import (
     ACTIVE_JOB_STATUSES,
+    DISPATCHED_PLAN_STATUSES,
     JobStatus,
     PlanStatus,
     RouteKind,
@@ -23,6 +24,7 @@ from app.domain import (
 )
 from app.models import (
     Delivery,
+    Driver,
     OptimizationJob,
     OptimizedRoute,
     RoutePlan,
@@ -168,6 +170,8 @@ async def plan_out(db: AsyncSession, plan: RoutePlan) -> PlanOut:
         vehicle_ids=vehicle_ids,
         active_job=job_out(active) if active else None,
         last_job=job_out(last) if last else None,
+        plan_date=plan.plan_date,
+        published_at=plan.published_at,
         created_at=plan.created_at,
         updated_at=plan.updated_at,
     )
@@ -262,6 +266,8 @@ async def update_plan(
         or new_depot != plan.warehouse_id
         or new_drops != plan.allow_drops
     )
+    if changed and plan.status in DISPATCHED_PLAN_STATUSES:
+        raise conflict("PLAN_PUBLISHED", "Published plans can't be changed — unpublish first.")
     if changed:
         await check_selection(db, ctx, settings, new_depot, new_deliveries, new_vehicles)
         await _replace_selection(db, plan, new_deliveries, new_vehicles)
@@ -324,6 +330,12 @@ async def get_results(db: AsyncSession, plan: RoutePlan) -> ResultsOut:
         select(Delivery.id, Delivery.reference).where(Delivery.id.in_(delivery_ids))
     )
     references = {delivery_id: reference for delivery_id, reference in rows}
+    drivers = {
+        d.id: d.name
+        for d in await db.scalars(
+            select(Driver).where(Driver.id.in_({r.driver_id for r in routes if r.driver_id}))
+        )
+    }
     vehicles = {
         v.id: v
         for v in await db.scalars(
@@ -337,6 +349,7 @@ async def get_results(db: AsyncSession, plan: RoutePlan) -> ResultsOut:
             vehicle = vehicles[r.vehicle_id]
             out.append(
                 RouteOut(
+                    route_id=r.id,
                     vehicle_id=r.vehicle_id,
                     vehicle_name=vehicle.name,
                     capacity_kg=float(vehicle.capacity_kg),
@@ -348,14 +361,24 @@ async def get_results(db: AsyncSession, plan: RoutePlan) -> ResultsOut:
                     cost_centavos=r.cost_centavos,
                     geometry=r.geometry,
                     geometry_source=r.geometry_source,
+                    driver_id=r.driver_id,
+                    driver_name=drivers.get(r.driver_id) if r.driver_id else None,
+                    status=r.status,
+                    started_at=r.started_at,
+                    completed_at=r.completed_at,
                     stops=[
                         StopOut(
+                            stop_id=s.id,
                             delivery_id=s.delivery_id,
                             reference=references.get(s.delivery_id, "?"),
                             seq=s.seq,
                             leg_distance_m=s.leg_distance_m,
                             leg_duration_s=s.leg_duration_s,
                             load_after_kg=s.load_after_g / 1000,
+                            status=s.status,
+                            failure_reason=s.failure_reason,
+                            note=s.note,
+                            completed_at=s.completed_at,
                         )
                         for s in stops
                         if s.route_id == r.id

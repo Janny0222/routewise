@@ -6,6 +6,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Float,
+    ForeignKey,
     ForeignKeyConstraint,
     Index,
     Integer,
@@ -62,10 +63,21 @@ class Warehouse(UUIDPkMixin, TimestampMixin, Base):
 class Driver(UUIDPkMixin, TimestampMixin, Base):
     __tablename__ = "drivers"
     # (workspace_id, id) is unique so vehicles can reference drivers *within* a tenant.
-    __table_args__ = (UniqueConstraint("workspace_id", "id", name="uq_drivers_workspace_id_id"),)
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "id", name="uq_drivers_workspace_id_id"),
+        # One driver record per member account in a workspace.
+        Index(
+            "uq_drivers_user",
+            "workspace_id",
+            "user_id",
+            unique=True,
+            postgresql_where=text("user_id IS NOT NULL AND deleted_at IS NULL"),
+        ),
+    )
 
     workspace_id: Mapped[UUID] = workspace_fk()
-    user_id: Mapped[UUID | None] = mapped_column()  # linked member with the Driver role (Phase 7)
+    # The member account (Driver role) that sees this driver's routes (Phase 7a).
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     phone: Mapped[str | None] = mapped_column(String(32))
     status: Mapped[DriverStatus] = mapped_column(

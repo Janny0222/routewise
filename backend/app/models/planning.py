@@ -5,7 +5,7 @@ Every table carries workspace_id, and references between tenant rows use composi
 at another workspace's depot, deliveries or vehicles.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -13,6 +13,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -27,7 +28,16 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, CreatedAtMixin, TimestampMixin, UUIDPkMixin
-from app.domain import GeometrySource, JobStage, JobStatus, PlanStatus, RouteKind
+from app.domain import (
+    FailureReason,
+    GeometrySource,
+    JobStage,
+    JobStatus,
+    PlanStatus,
+    RouteKind,
+    RouteStatus,
+    StopStatus,
+)
 from app.models.columns import str_enum, workspace_fk
 
 
@@ -59,6 +69,12 @@ class RoutePlan(UUIDPkMixin, TimestampMixin, Base):
     #: computed from an older selection can be shown as stale.
     selection_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # Dispatch (Phase 7a). The published result is the plan's latest completed job at
+    # publish time; its rows are immutable, so this pointer is the frozen version.
+    plan_date: Mapped[date | None] = mapped_column(Date)
+    published_job_id: Mapped[UUID | None] = mapped_column()
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    published_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class RoutePlanDelivery(Base):
@@ -146,6 +162,12 @@ class OptimizedRoute(UUIDPkMixin, Base):
         UniqueConstraint("job_id", "kind", "vehicle_id", name="uq_optimized_routes_vehicle"),
         same_workspace("job_id", "optimization_jobs", "fk_routes_job_same_workspace"),
         same_workspace("vehicle_id", "vehicles", "fk_routes_vehicle_same_workspace"),
+        ForeignKeyConstraint(
+            ["workspace_id", "driver_id"],
+            ["drivers.workspace_id", "drivers.id"],
+            name="fk_routes_driver_same_workspace",
+        ),
+        Index("ix_optimized_routes_driver", "driver_id"),
     )
 
     workspace_id: Mapped[UUID] = workspace_fk()
@@ -163,6 +185,15 @@ class OptimizedRoute(UUIDPkMixin, Base):
     geometry_source: Mapped[GeometrySource] = mapped_column(
         str_enum(GeometrySource, "geometry_source"), nullable=False
     )
+    driver_id: Mapped[UUID | None] = mapped_column()
+    status: Mapped[RouteStatus] = mapped_column(
+        str_enum(RouteStatus, "route_status"),
+        nullable=False,
+        default=RouteStatus.NOT_STARTED,
+        server_default=RouteStatus.NOT_STARTED.value,
+    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class RouteStop(UUIDPkMixin, Base):
@@ -180,6 +211,18 @@ class RouteStop(UUIDPkMixin, Base):
     leg_distance_m: Mapped[int] = mapped_column(Integer, nullable=False)
     leg_duration_s: Mapped[int] = mapped_column(Integer, nullable=False)
     load_after_g: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    status: Mapped[StopStatus] = mapped_column(
+        str_enum(StopStatus, "stop_status"),
+        nullable=False,
+        default=StopStatus.PENDING,
+        server_default=StopStatus.PENDING.value,
+    )
+    failure_reason: Mapped[FailureReason | None] = mapped_column(
+        str_enum(FailureReason, "failure_reason")
+    )
+    note: Mapped[str | None] = mapped_column(String(300))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class UnassignedDelivery(Base):

@@ -68,6 +68,8 @@ class WarehouseOut(ORMModel):
 
 class DriverIn(BaseModel):
     name: Name
+    #: The member account (Driver role) that will see this driver's routes.
+    user_id: UUID | None = None
     phone: Phone | None = None
     status: DriverStatus = DriverStatus.AVAILABLE
     shift_start: time | None = None
@@ -76,9 +78,10 @@ class DriverIn(BaseModel):
 
 
 class DriverUpdate(PatchModel):
-    NULLABLE = frozenset({"phone", "shift_start", "shift_end", "notes"})
+    NULLABLE = frozenset({"phone", "shift_start", "shift_end", "notes", "user_id"})
 
     name: Name | None = None
+    user_id: UUID | None = None
     phone: Phone | None = None
     status: DriverStatus | None = None
     shift_start: time | None = None
@@ -89,6 +92,7 @@ class DriverUpdate(PatchModel):
 class DriverOut(ORMModel):
     id: UUID
     name: str
+    user_id: UUID | None
     phone: str | None
     status: DriverStatus
     shift_start: time | None

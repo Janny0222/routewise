@@ -22,7 +22,9 @@ from app.repositories import activity
 from app.schemas.delivery import DeliveryIn, DeliverySort, DeliveryUpdate, LocationIn
 from app.services.context import WorkspaceContext
 
-CANCELLABLE = frozenset({DeliveryStatus.PENDING, DeliveryStatus.PLANNED, DeliveryStatus.ASSIGNED})
+# Assigned/in-transit deliveries belong to a published route: unpublish it, or record
+# the stop as failed, instead of cancelling underneath the driver.
+CANCELLABLE = frozenset({DeliveryStatus.PENDING, DeliveryStatus.PLANNED})
 
 
 def _now() -> datetime:

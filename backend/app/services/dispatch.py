@@ -1,0 +1,319 @@
+"""Dispatch (Phase 7a): publish a plan to drivers and run its routes.
+
+Every dispatch status change goes through here, so the allowed transitions live in
+one place and every delivery change writes history. Drivers reach only routes whose
+driver record is linked to their own account; everyone else on staff reaches any
+route of the workspace.
+"""
+
+from datetime import UTC, date, datetime, timedelta
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import AppError, conflict, not_found
+from app.db.base import new_id
+from app.domain import (
+    DISPATCHED_PLAN_STATUSES,
+    DeliveryStatus,
+    DriverStatus,
+    PlanStatus,
+    RouteKind,
+    RouteStatus,
+)
+from app.models import (
+    Delivery,
+    DeliveryStatusHistory,
+    Driver,
+    OptimizationJob,
+    OptimizedRoute,
+    RoutePlan,
+    RouteStop,
+)
+from app.repositories import activity
+from app.services import route_plans
+from app.services.context import WorkspaceContext
+
+#: Dispatch transitions for a delivery (cancel/edit rules live in services/deliveries).
+ALLOWED: dict[DeliveryStatus, frozenset[DeliveryStatus]] = {
+    DeliveryStatus.PENDING: frozenset({DeliveryStatus.ASSIGNED}),
+    DeliveryStatus.PLANNED: frozenset({DeliveryStatus.ASSIGNED}),
+    DeliveryStatus.ASSIGNED: frozenset({DeliveryStatus.PENDING, DeliveryStatus.IN_TRANSIT}),
+    DeliveryStatus.IN_TRANSIT: frozenset({DeliveryStatus.DELIVERED, DeliveryStatus.FAILED}),
+    DeliveryStatus.FAILED: frozenset({DeliveryStatus.PENDING}),
+}
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def invalid(current: str, message: str) -> AppError:
+    return AppError(409, "INVALID_TRANSITION", message, {"current": current})
+
+
+def fingerprint(d: Delivery) -> str:
+    """What the optimizer used from a delivery; a change means its results are outdated."""
+    return f"{d.lat:.6f},{d.lng:.6f},{d.weight_kg},{d.service_minutes},{d.priority.value}"
+
+
+def set_delivery_status(
+    db: AsyncSession,
+    ctx: WorkspaceContext,
+    delivery: Delivery,
+    to: DeliveryStatus,
+    reason: str | None = None,
+) -> None:
+    if to not in ALLOWED.get(delivery.status, frozenset()):
+        raise invalid(
+            delivery.status.value,
+            f"Delivery {delivery.reference} can't go from {delivery.status.value} to {to.value}.",
+        )
+    db.add(
+        DeliveryStatusHistory(
+            id=new_id(),
+            workspace_id=ctx.workspace.id,
+            delivery_id=delivery.id,
+            from_status=delivery.status,
+            to_status=to,
+            reason=reason,
+            actor_user_id=ctx.user.id,
+        )
+    )
+    delivery.status = to
+
+
+def _log(db: AsyncSession, ctx: WorkspaceContext, action: str, kind: str, item: UUID) -> None:
+    activity.record(
+        db,
+        workspace_id=ctx.workspace.id,
+        actor_user_id=ctx.user.id,
+        action=f"{kind}.{action}",
+        resource_type=kind,
+        resource_id=item,
+    )
+
+
+# --- lookups ---------------------------------------------------------------------------
+
+
+async def _driver(db: AsyncSession, workspace_id: UUID, driver_id: UUID) -> Driver:
+    driver = await db.scalar(
+        select(Driver).where(
+            Driver.id == driver_id, Driver.workspace_id == workspace_id, Driver.deleted_at.is_(None)
+        )
+    )
+    if driver is None:
+        raise not_found("Driver")
+    if driver.status != DriverStatus.AVAILABLE:
+        raise AppError(422, "DRIVER_NOT_AVAILABLE", f"{driver.name} isn't available.")
+    return driver
+
+
+async def job_routes(db: AsyncSession, job_id: UUID) -> list[OptimizedRoute]:
+    """A job's optimized routes (baseline routes are never dispatched)."""
+    rows = await db.scalars(
+        select(OptimizedRoute)
+        .where(OptimizedRoute.job_id == job_id, OptimizedRoute.kind == RouteKind.OPTIMIZED)
+        .order_by(OptimizedRoute.seq)
+    )
+    return list(rows)
+
+
+async def dispatched_routes(db: AsyncSession, plan: RoutePlan) -> list[OptimizedRoute]:
+    return [] if plan.published_job_id is None else await job_routes(db, plan.published_job_id)
+
+
+async def _route_stops(db: AsyncSession, route_ids: list[UUID]) -> list[RouteStop]:
+    rows = await db.scalars(
+        select(RouteStop).where(RouteStop.route_id.in_(route_ids)).order_by(RouteStop.seq)
+    )
+    return list(rows)
+
+
+async def _deliveries(db: AsyncSession, ids: set[UUID]) -> dict[UUID, Delivery]:
+    rows = await db.scalars(select(Delivery).where(Delivery.id.in_(ids)))
+    return {d.id: d for d in rows}
+
+
+def _today(timezone: str) -> date:
+    return datetime.now(ZoneInfo(timezone)).date()
+
+
+# --- publish / unpublish / assign -------------------------------------------------------
+
+
+async def publish(
+    db: AsyncSession,
+    ctx: WorkspaceContext,
+    plan: RoutePlan,
+    plan_date: date,
+    assignments: list[tuple[UUID, UUID]],
+) -> RoutePlan:
+    if plan.status in DISPATCHED_PLAN_STATUSES:
+        raise conflict("PLAN_PUBLISHED", "This plan is already published.")
+    if await route_plans.has_active_job(db, plan.id):
+        raise conflict("JOB_ACTIVE", "This plan is being optimized. Wait for it to finish.")
+    if plan.status != PlanStatus.READY:
+        raise conflict("PLAN_NOT_READY", "Optimize this plan before publishing it.")
+    job = await route_plans.latest_completed_job(db, plan.id)
+    if job is None:
+        raise conflict("PLAN_NOT_READY", "Optimize this plan before publishing it.")
+    if job.plan_selection_version != plan.selection_version:
+        raise conflict("RESULTS_STALE", "The plan changed since it was optimized. Optimize again.")
+
+    today = _today(ctx.workspace.timezone)
+    if not today - timedelta(days=1) <= plan_date <= today + timedelta(days=60):
+        raise AppError(
+            422,
+            "PLAN_DATE_OUT_OF_RANGE",
+            "Pick a date from yesterday to 60 days ahead.",
+        )
+
+    routes = await job_routes(db, job.id)
+    by_vehicle = {r.vehicle_id: r for r in routes}
+    chosen = dict(assignments)
+    if set(chosen) - set(by_vehicle):
+        raise AppError(422, "UNKNOWN_ROUTE", "An assignment names a vehicle with no route.")
+    if missing := set(by_vehicle) - set(chosen):
+        raise AppError(
+            422,
+            "DRIVER_REQUIRED",
+            "Every route needs a driver.",
+            {"vehicle_ids": [str(v) for v in missing]},
+        )
+    if len(set(chosen.values())) != len(chosen):
+        raise AppError(422, "DRIVER_TWICE", "A driver can take only one route of a plan.")
+    drivers = {d: await _driver(db, ctx.workspace.id, d) for d in set(chosen.values())}
+
+    stops = await _route_stops(db, [r.id for r in routes])
+    deliveries = await _deliveries(db, {s.delivery_id for s in stops})
+    used = job.solver_params.get("inputs", {})
+    outdated = sorted(
+        d.reference
+        for s in stops
+        if (d := deliveries.get(s.delivery_id)) is not None
+        and (
+            d.deleted_at is not None
+            or d.status not in (DeliveryStatus.PENDING, DeliveryStatus.PLANNED)
+            or used.get(str(d.id)) != fingerprint(d)
+        )
+    )
+    if outdated:
+        raise AppError(
+            409,
+            "RESULTS_OUTDATED",
+            "These deliveries changed after optimizing: "
+            + ", ".join(outdated)
+            + ". Optimize again.",
+            {"references": outdated},
+        )
+
+    for route in routes:
+        route.driver_id = drivers[chosen[route.vehicle_id]].id
+        route.status = RouteStatus.NOT_STARTED
+    for s in stops:
+        set_delivery_status(
+            db,
+            ctx,
+            deliveries[s.delivery_id],
+            DeliveryStatus.ASSIGNED,
+            f"Published in plan {plan.name}",
+        )
+    plan.status = PlanStatus.PUBLISHED
+    plan.plan_date = plan_date
+    plan.published_job_id = job.id
+    plan.published_at = _now()
+    plan.published_by = ctx.user.id
+    _log(db, ctx, "published", "route_plan", plan.id)
+    await db.commit()
+    await db.refresh(plan)
+    return plan
+
+
+async def unpublish(db: AsyncSession, ctx: WorkspaceContext, plan: RoutePlan) -> RoutePlan:
+    if plan.status != PlanStatus.PUBLISHED:
+        raise invalid(
+            plan.status.value, "Only a published plan that hasn't started can be unpublished."
+        )
+    routes = await dispatched_routes(db, plan)
+    if any(r.status != RouteStatus.NOT_STARTED for r in routes):
+        raise invalid("in_progress", "A route already started; it can't be unpublished.")
+    stops = await _route_stops(db, [r.id for r in routes])
+    deliveries = await _deliveries(db, {s.delivery_id for s in stops})
+    for s in stops:
+        d = deliveries[s.delivery_id]
+        if d.status == DeliveryStatus.ASSIGNED:
+            set_delivery_status(db, ctx, d, DeliveryStatus.PENDING, f"Plan {plan.name} unpublished")
+    for route in routes:
+        route.driver_id = None
+    plan.status = PlanStatus.READY
+    plan.published_job_id = None
+    plan.published_at = None
+    plan.published_by = None
+    _log(db, ctx, "unpublished", "route_plan", plan.id)
+    await db.commit()
+    await db.refresh(plan)
+    return plan
+
+
+async def _route_and_plan(
+    db: AsyncSession, ctx: WorkspaceContext, route_id: UUID
+) -> tuple[OptimizedRoute, RoutePlan]:
+    """A dispatched route of this workspace and its plan; 404 for anything else."""
+    row = (
+        await db.execute(
+            select(OptimizedRoute, RoutePlan)
+            .join(OptimizationJob, OptimizationJob.id == OptimizedRoute.job_id)
+            .join(RoutePlan, RoutePlan.published_job_id == OptimizationJob.id)
+            .where(
+                OptimizedRoute.id == route_id,
+                OptimizedRoute.workspace_id == ctx.workspace.id,
+                OptimizedRoute.kind == RouteKind.OPTIMIZED,
+                RoutePlan.status.in_(DISPATCHED_PLAN_STATUSES),
+            )
+        )
+    ).first()
+    if row is None:
+        raise not_found("Route")
+    return row[0], row[1]
+
+
+async def assign(
+    db: AsyncSession, ctx: WorkspaceContext, route_id: UUID, driver_id: UUID
+) -> OptimizedRoute:
+    route, plan = await _route_and_plan(db, ctx, route_id)
+    if route.status == RouteStatus.COMPLETED:
+        raise invalid(route.status.value, "A completed route can't be reassigned.")
+    driver = await _driver(db, ctx.workspace.id, driver_id)
+    others = [r for r in await dispatched_routes(db, plan) if r.id != route.id]
+    if any(r.driver_id == driver.id for r in others):
+        raise AppError(422, "DRIVER_TWICE", "A driver can take only one route of a plan.")
+    route.driver_id = driver.id
+    _log(db, ctx, "assigned", "route", route.id)
+    await db.commit()
+    await db.refresh(route)
+    return route
+
+
+async def return_to_pending(
+    db: AsyncSession, ctx: WorkspaceContext, delivery_id: UUID, reason: str
+) -> Delivery:
+    """A failed delivery goes back to pending so it can be planned again."""
+    delivery = await db.scalar(
+        select(Delivery).where(
+            Delivery.id == delivery_id,
+            Delivery.workspace_id == ctx.workspace.id,
+            Delivery.deleted_at.is_(None),
+        )
+    )
+    if delivery is None:
+        raise not_found("Delivery")
+    if delivery.status != DeliveryStatus.FAILED:
+        raise invalid(delivery.status.value, "Only a failed delivery can go back to pending.")
+    set_delivery_status(db, ctx, delivery, DeliveryStatus.PENDING, reason)
+    await db.commit()
+    await db.refresh(delivery)
+    return delivery
