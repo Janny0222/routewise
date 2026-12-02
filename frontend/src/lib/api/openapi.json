@@ -27,6 +27,40 @@
         "title": "AccessOut",
         "type": "object"
       },
+      "AssignIn": {
+        "properties": {
+          "driver_id": {
+            "format": "uuid",
+            "title": "Driver Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "driver_id"
+        ],
+        "title": "AssignIn",
+        "type": "object"
+      },
+      "Assignment": {
+        "properties": {
+          "driver_id": {
+            "format": "uuid",
+            "title": "Driver Id",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "title": "Vehicle Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "driver_id"
+        ],
+        "title": "Assignment",
+        "type": "object"
+      },
       "Body_import_deliveries_api_v1_workspaces__workspace_id__deliveries_import_post": {
         "properties": {
           "file": {
@@ -755,6 +789,29 @@
         "title": "DeliveryUpdate",
         "type": "object"
       },
+      "DepotOut": {
+        "properties": {
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "lat",
+          "lng"
+        ],
+        "title": "DepotOut",
+        "type": "object"
+      },
       "DriverIn": {
         "properties": {
           "name": {
@@ -814,6 +871,18 @@
           "status": {
             "$ref": "#/components/schemas/DriverStatus",
             "default": "available"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
           }
         },
         "required": [
@@ -886,11 +955,24 @@
           },
           "status": {
             "$ref": "#/components/schemas/DriverStatus"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
           }
         },
         "required": [
           "id",
           "name",
+          "user_id",
           "phone",
           "status",
           "shift_start",
@@ -901,6 +983,128 @@
         "title": "DriverOut",
         "type": "object"
       },
+      "DriverRouteOut": {
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "depot": {
+            "$ref": "#/components/schemas/DepotOut"
+          },
+          "distance_m": {
+            "title": "Distance M",
+            "type": "integer"
+          },
+          "drive_s": {
+            "title": "Drive S",
+            "type": "integer"
+          },
+          "driver_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Name"
+          },
+          "geometry": {
+            "additionalProperties": true,
+            "title": "Geometry",
+            "type": "object"
+          },
+          "geometry_source": {
+            "$ref": "#/components/schemas/GeometrySource"
+          },
+          "plan_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Date"
+          },
+          "plan_id": {
+            "format": "uuid",
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "plan_name": {
+            "title": "Plan Name",
+            "type": "string"
+          },
+          "route_id": {
+            "format": "uuid",
+            "title": "Route Id",
+            "type": "string"
+          },
+          "service_s": {
+            "title": "Service S",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RouteStatus"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/DriverStopOut"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "vehicle_name": {
+            "title": "Vehicle Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "route_id",
+          "plan_id",
+          "plan_name",
+          "plan_date",
+          "vehicle_name",
+          "driver_name",
+          "status",
+          "started_at",
+          "completed_at",
+          "distance_m",
+          "drive_s",
+          "service_s",
+          "geometry",
+          "geometry_source",
+          "depot",
+          "stops"
+        ],
+        "title": "DriverRouteOut",
+        "type": "object"
+      },
       "DriverStatus": {
         "enum": [
           "available",
@@ -908,6 +1112,113 @@
         ],
         "title": "DriverStatus",
         "type": "string"
+      },
+      "DriverStopOut": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "contact_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Phone"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "delivery_id": {
+            "format": "uuid",
+            "title": "Delivery Id",
+            "type": "string"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FailureReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StopStatus"
+          },
+          "stop_id": {
+            "format": "uuid",
+            "title": "Stop Id",
+            "type": "string"
+          },
+          "weight_kg": {
+            "title": "Weight Kg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "stop_id",
+          "seq",
+          "delivery_id",
+          "reference",
+          "customer_name",
+          "address",
+          "contact_phone",
+          "weight_kg",
+          "lat",
+          "lng",
+          "status",
+          "failure_reason",
+          "note",
+          "completed_at"
+        ],
+        "title": "DriverStopOut",
+        "type": "object"
       },
       "DriverUpdate": {
         "properties": {
@@ -981,10 +1292,33 @@
                 "type": "null"
               }
             ]
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
           }
         },
         "title": "DriverUpdate",
         "type": "object"
+      },
+      "FailureReason": {
+        "enum": [
+          "customer_absent",
+          "address_issue",
+          "refused",
+          "damaged",
+          "other"
+        ],
+        "title": "FailureReason",
+        "type": "string"
       },
       "ForgotPasswordIn": {
         "properties": {
@@ -1667,6 +2001,30 @@
             "title": "Name",
             "type": "string"
           },
+          "plan_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Date"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
           "status": {
             "$ref": "#/components/schemas/PlanStatus"
           },
@@ -1699,6 +2057,8 @@
           "vehicle_ids",
           "active_job",
           "last_job",
+          "plan_date",
+          "published_at",
           "created_at",
           "updated_at"
         ],
@@ -1785,7 +2145,10 @@
         "enum": [
           "draft",
           "optimizing",
-          "ready"
+          "ready",
+          "published",
+          "in_progress",
+          "completed"
         ],
         "title": "PlanStatus",
         "type": "string"
@@ -1864,6 +2227,30 @@
         ],
         "title": "Priority",
         "type": "string"
+      },
+      "PublishIn": {
+        "properties": {
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/Assignment"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Assignments",
+            "type": "array"
+          },
+          "plan_date": {
+            "format": "date",
+            "title": "Plan Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_date",
+          "assignments"
+        ],
+        "title": "PublishIn",
+        "type": "object"
       },
       "RegisterIn": {
         "properties": {
@@ -2011,6 +2398,21 @@
         "title": "ResultsOut",
         "type": "object"
       },
+      "ReturnIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ReturnIn",
+        "type": "object"
+      },
       "Role": {
         "enum": [
           "owner",
@@ -2028,6 +2430,18 @@
             "title": "Capacity Kg",
             "type": "number"
           },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
           "cost_centavos": {
             "title": "Cost Centavos",
             "type": "integer"
@@ -2039,6 +2453,29 @@
           "drive_s": {
             "title": "Drive S",
             "type": "integer"
+          },
+          "driver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Id"
+          },
+          "driver_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Name"
           },
           "fuel_l": {
             "title": "Fuel L",
@@ -2056,9 +2493,29 @@
             "title": "Load Kg",
             "type": "number"
           },
+          "route_id": {
+            "format": "uuid",
+            "title": "Route Id",
+            "type": "string"
+          },
           "service_s": {
             "title": "Service S",
             "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RouteStatus"
           },
           "stops": {
             "items": {
@@ -2078,6 +2535,7 @@
           }
         },
         "required": [
+          "route_id",
           "vehicle_id",
           "vehicle_name",
           "capacity_kg",
@@ -2089,6 +2547,11 @@
           "cost_centavos",
           "geometry",
           "geometry_source",
+          "driver_id",
+          "driver_name",
+          "status",
+          "started_at",
+          "completed_at",
           "stops"
         ],
         "title": "RouteOut",
@@ -2129,6 +2592,15 @@
         ],
         "title": "RouteSetOut",
         "type": "object"
+      },
+      "RouteStatus": {
+        "enum": [
+          "not_started",
+          "in_progress",
+          "completed"
+        ],
+        "title": "RouteStatus",
+        "type": "string"
       },
       "StatusHistoryOut": {
         "properties": {
@@ -2252,10 +2724,32 @@
       },
       "StopOut": {
         "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
           "delivery_id": {
             "format": "uuid",
             "title": "Delivery Id",
             "type": "string"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FailureReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "leg_distance_m": {
             "title": "Leg Distance M",
@@ -2269,6 +2763,17 @@
             "title": "Load After Kg",
             "type": "number"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "reference": {
             "title": "Reference",
             "type": "string"
@@ -2276,17 +2781,78 @@
           "seq": {
             "title": "Seq",
             "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StopStatus"
+          },
+          "stop_id": {
+            "format": "uuid",
+            "title": "Stop Id",
+            "type": "string"
           }
         },
         "required": [
+          "stop_id",
           "delivery_id",
           "reference",
           "seq",
           "leg_distance_m",
           "leg_duration_s",
-          "load_after_kg"
+          "load_after_kg",
+          "status",
+          "failure_reason",
+          "note",
+          "completed_at"
         ],
         "title": "StopOut",
+        "type": "object"
+      },
+      "StopStatus": {
+        "enum": [
+          "pending",
+          "delivered",
+          "failed"
+        ],
+        "title": "StopStatus",
+        "type": "string"
+      },
+      "StopStatusIn": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FailureReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "delivered",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "StopStatusIn",
         "type": "object"
       },
       "StopsIn": {
@@ -4711,6 +5277,69 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_id}/deliveries/{delivery_id}/return-to-pending": {
+      "post": {
+        "operationId": "return_to_pending_api_v1_workspaces__workspace_id__deliveries__delivery_id__return_to_pending_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "delivery_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Delivery Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Return To Pending",
+        "tags": [
+          "dispatch"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/drivers": {
       "get": {
         "operationId": "list_drivers_api_v1_workspaces__workspace_id__drivers_get",
@@ -5161,6 +5790,64 @@
         "summary": "Revoke Invitation",
         "tags": [
           "members"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/me/routes": {
+      "get": {
+        "description": "The caller's dispatched routes for a date (the client sends today in the workspace tz).",
+        "operationId": "my_routes_api_v1_workspaces__workspace_id__me_routes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DriverRouteOut"
+                  },
+                  "title": "Response My Routes Api V1 Workspaces  Workspace Id  Me Routes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Routes",
+        "tags": [
+          "dispatch"
         ]
       }
     },
@@ -5706,6 +6393,69 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_id}/route-plans/{plan_id}/publish": {
+      "post": {
+        "operationId": "publish_api_v1_workspaces__workspace_id__route_plans__plan_id__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish",
+        "tags": [
+          "dispatch"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/route-plans/{plan_id}/results": {
       "get": {
         "operationId": "get_results_api_v1_workspaces__workspace_id__route_plans__plan_id__results_get",
@@ -5756,6 +6506,295 @@
         "summary": "Get Results",
         "tags": [
           "route plans"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/route-plans/{plan_id}/unpublish": {
+      "post": {
+        "operationId": "unpublish_api_v1_workspaces__workspace_id__route_plans__plan_id__unpublish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unpublish",
+        "tags": [
+          "dispatch"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/route-stops/{stop_id}/status": {
+      "post": {
+        "operationId": "set_stop_status_api_v1_workspaces__workspace_id__route_stops__stop_id__status_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "stop_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Stop Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopStatusIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverRouteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Stop Status",
+        "tags": [
+          "dispatch"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/routes/{route_id}": {
+      "get": {
+        "operationId": "get_route_api_v1_workspaces__workspace_id__routes__route_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "route_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Route Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverRouteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Route",
+        "tags": [
+          "dispatch"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/routes/{route_id}/assign": {
+      "post": {
+        "operationId": "assign_api_v1_workspaces__workspace_id__routes__route_id__assign_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "route_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Route Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Assign Api V1 Workspaces  Workspace Id  Routes  Route Id  Assign Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign",
+        "tags": [
+          "dispatch"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/routes/{route_id}/start": {
+      "post": {
+        "operationId": "start_route_api_v1_workspaces__workspace_id__routes__route_id__start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "route_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Route Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverRouteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Route",
+        "tags": [
+          "dispatch"
         ]
       }
     },

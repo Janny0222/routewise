@@ -132,3 +132,50 @@ export function formatDelta(delta: number, format: (abs: number) => string): str
   if (delta === 0) return format(0)
   return `${delta < 0 ? '−' : '+'}${format(Math.abs(delta))}`
 }
+
+/** Today's date (YYYY-MM-DD) in a workspace's time zone. */
+export function todayIn(timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+}
+
+/** "2026-12-02" → "Wed, Dec 2" (a calendar date: no time zone shift). */
+export function formatPlanDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number)
+  return new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(y, m - 1, d)),
+  )
+}
+
+/** When a stop was tapped, as a clock time in the workspace's zone ("10:42"). */
+export function formatTapTime(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone }).format(new Date(iso))
+}
+
+export const stopStatusLabels: Record<string, string> = {
+  pending: 'Pending',
+  delivered: 'Delivered',
+  failed: 'Failed',
+}
+
+export const routeStatusLabels: Record<string, string> = {
+  not_started: 'Not started',
+  in_progress: 'On the road',
+  completed: 'Done',
+}
+
+export const failureReasonLabels: Record<string, string> = {
+  customer_absent: 'Customer not available',
+  address_issue: 'Address problem',
+  refused: 'Refused',
+  damaged: 'Damaged',
+  other: 'Other',
+}
+
+export const DISPATCHED_PLAN_STATUSES = ['published', 'in_progress', 'completed'] as const
+
+export function planBanner(status: string, planDate: string | null): string | null {
+  if (status === 'published') return planDate ? `Published for ${formatPlanDate(planDate)}` : 'Published'
+  if (status === 'in_progress') return 'In progress'
+  if (status === 'completed') return 'Completed'
+  return null
+}

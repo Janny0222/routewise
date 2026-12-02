@@ -128,6 +128,44 @@ describe('Drivers', () => {
 
     await waitFor(() => expect(body).toEqual({ name: 'Liza Uy', phone: '0918 555 0101', status: 'available' }))
   })
+
+  it('links a driver to a member account with the Driver role', async () => {
+    let body: unknown
+    server.use(
+      http.get(apiUrl(`${base}/members`), () =>
+        HttpResponse.json([
+          { user_id: 'u-1', email: 'boss@example.com', full_name: 'Boss', role: 'owner', joined_at: '2026-12-01T00:00:00Z' },
+          { user_id: 'u-2', email: 'ramon@example.com', full_name: 'Ramon', role: 'driver', joined_at: '2026-12-01T00:00:00Z' },
+        ]),
+      ),
+      http.patch(apiUrl(`${base}/drivers/d-1`), async ({ request }) => {
+        body = await request.json()
+        return HttpResponse.json({ ...driver, user_id: 'u-2' })
+      }),
+    )
+    const { user } = setup('drivers', { drivers: [{ ...driver, user_id: null }] })
+
+    await user.click(await screen.findByRole('button', { name: 'Edit Ramon Cruz' }))
+    const sheet = await screen.findByRole('dialog')
+    const account = within(sheet).getByLabelText('Linked account')
+    expect(within(account).queryByRole('option', { name: /boss@example.com/ })).not.toBeInTheDocument()
+    await user.selectOptions(account, 'u-2')
+    await user.click(within(sheet).getByRole('button', { name: 'Save driver' }))
+
+    await waitFor(() => expect(body).toMatchObject({ user_id: 'u-2' }))
+  })
+
+  it('shows which account a driver signs in with', async () => {
+    server.use(
+      http.get(apiUrl(`${base}/members`), () =>
+        HttpResponse.json([{ user_id: 'u-2', email: 'ramon@example.com', full_name: 'Ramon', role: 'driver', joined_at: '2026-12-01T00:00:00Z' }]),
+      ),
+    )
+    setup('drivers', { drivers: [{ ...driver, user_id: 'u-2' }] })
+
+    const row = await screen.findByRole('article', { name: 'Ramon Cruz' })
+    expect(await within(row).findByText(/Signs in as ramon@example.com/)).toBeInTheDocument()
+  })
 })
 
 describe('Depots', () => {

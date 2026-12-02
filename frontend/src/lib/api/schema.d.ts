@@ -350,6 +350,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/deliveries/{delivery_id}/return-to-pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Return To Pending */
+        post: operations["return_to_pending_api_v1_workspaces__workspace_id__deliveries__delivery_id__return_to_pending_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/drivers": {
         parameters: {
             query?: never;
@@ -434,6 +451,26 @@ export interface paths {
         post?: never;
         /** Revoke Invitation */
         delete: operations["revoke_invitation_api_v1_workspaces__workspace_id__invitations__invitation_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/me/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Routes
+         * @description The caller's dispatched routes for a date (the client sends today in the workspace tz).
+         */
+        get: operations["my_routes_api_v1_workspaces__workspace_id__me_routes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -564,6 +601,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/route-plans/{plan_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish */
+        post: operations["publish_api_v1_workspaces__workspace_id__route_plans__plan_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/route-plans/{plan_id}/results": {
         parameters: {
             query?: never;
@@ -575,6 +629,91 @@ export interface paths {
         get: operations["get_results_api_v1_workspaces__workspace_id__route_plans__plan_id__results_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/route-plans/{plan_id}/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unpublish */
+        post: operations["unpublish_api_v1_workspaces__workspace_id__route_plans__plan_id__unpublish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/route-stops/{stop_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Stop Status */
+        post: operations["set_stop_status_api_v1_workspaces__workspace_id__route_stops__stop_id__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/routes/{route_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Route */
+        get: operations["get_route_api_v1_workspaces__workspace_id__routes__route_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/routes/{route_id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign */
+        post: operations["assign_api_v1_workspaces__workspace_id__routes__route_id__assign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/routes/{route_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Route */
+        post: operations["start_route_api_v1_workspaces__workspace_id__routes__route_id__start_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -776,6 +915,27 @@ export interface components {
             stops: components["schemas"]["StopAccess"][];
             /** Unreachable Count */
             unreachable_count: number;
+        };
+        /** AssignIn */
+        AssignIn: {
+            /**
+             * Driver Id
+             * Format: uuid
+             */
+            driver_id: string;
+        };
+        /** Assignment */
+        Assignment: {
+            /**
+             * Driver Id
+             * Format: uuid
+             */
+            driver_id: string;
+            /**
+             * Vehicle Id
+             * Format: uuid
+             */
+            vehicle_id: string;
         };
         /** Body_import_deliveries_api_v1_workspaces__workspace_id__deliveries_import_post */
         Body_import_deliveries_api_v1_workspaces__workspace_id__deliveries_import_post: {
@@ -979,6 +1139,15 @@ export interface components {
             /** Window Start */
             window_start?: string | null;
         };
+        /** DepotOut */
+        DepotOut: {
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+            /** Name */
+            name: string;
+        };
         /** DriverIn */
         DriverIn: {
             /** Name */
@@ -993,6 +1162,8 @@ export interface components {
             shift_start?: string | null;
             /** @default available */
             status?: components["schemas"]["DriverStatus"];
+            /** User Id */
+            user_id?: string | null;
         };
         /** DriverOut */
         DriverOut: {
@@ -1017,12 +1188,89 @@ export interface components {
             /** Shift Start */
             shift_start: string | null;
             status: components["schemas"]["DriverStatus"];
+            /** User Id */
+            user_id: string | null;
+        };
+        /** DriverRouteOut */
+        DriverRouteOut: {
+            /** Completed At */
+            completed_at: string | null;
+            depot: components["schemas"]["DepotOut"];
+            /** Distance M */
+            distance_m: number;
+            /** Drive S */
+            drive_s: number;
+            /** Driver Name */
+            driver_name: string | null;
+            /** Geometry */
+            geometry: {
+                [key: string]: unknown;
+            };
+            geometry_source: components["schemas"]["GeometrySource"];
+            /** Plan Date */
+            plan_date: string | null;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /** Plan Name */
+            plan_name: string;
+            /**
+             * Route Id
+             * Format: uuid
+             */
+            route_id: string;
+            /** Service S */
+            service_s: number;
+            /** Started At */
+            started_at: string | null;
+            status: components["schemas"]["RouteStatus"];
+            /** Stops */
+            stops: components["schemas"]["DriverStopOut"][];
+            /** Vehicle Name */
+            vehicle_name: string;
         };
         /**
          * DriverStatus
          * @enum {string}
          */
         DriverStatus: "available" | "unavailable";
+        /** DriverStopOut */
+        DriverStopOut: {
+            /** Address */
+            address: string;
+            /** Completed At */
+            completed_at: string | null;
+            /** Contact Phone */
+            contact_phone: string | null;
+            /** Customer Name */
+            customer_name: string;
+            /**
+             * Delivery Id
+             * Format: uuid
+             */
+            delivery_id: string;
+            failure_reason: components["schemas"]["FailureReason"] | null;
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+            /** Note */
+            note: string | null;
+            /** Reference */
+            reference: string;
+            /** Seq */
+            seq: number;
+            status: components["schemas"]["StopStatus"];
+            /**
+             * Stop Id
+             * Format: uuid
+             */
+            stop_id: string;
+            /** Weight Kg */
+            weight_kg: number;
+        };
         /** DriverUpdate */
         DriverUpdate: {
             /** Name */
@@ -1036,7 +1284,14 @@ export interface components {
             /** Shift Start */
             shift_start?: string | null;
             status?: components["schemas"]["DriverStatus"] | null;
+            /** User Id */
+            user_id?: string | null;
         };
+        /**
+         * FailureReason
+         * @enum {string}
+         */
+        FailureReason: "customer_absent" | "address_issue" | "refused" | "damaged" | "other";
         /** ForgotPasswordIn */
         ForgotPasswordIn: {
             /**
@@ -1320,6 +1575,10 @@ export interface components {
             last_job: components["schemas"]["JobOut"] | null;
             /** Name */
             name: string;
+            /** Plan Date */
+            plan_date: string | null;
+            /** Published At */
+            published_at: string | null;
             status: components["schemas"]["PlanStatus"];
             /**
              * Updated At
@@ -1351,7 +1610,7 @@ export interface components {
          * PlanStatus
          * @enum {string}
          */
-        PlanStatus: "draft" | "optimizing" | "ready";
+        PlanStatus: "draft" | "optimizing" | "ready" | "published" | "in_progress" | "completed";
         /** PreviewIn */
         PreviewIn: {
             /** Delivery Ids */
@@ -1384,6 +1643,16 @@ export interface components {
          * @enum {string}
          */
         Priority: "low" | "normal" | "high" | "urgent";
+        /** PublishIn */
+        PublishIn: {
+            /** Assignments */
+            assignments: components["schemas"]["Assignment"][];
+            /**
+             * Plan Date
+             * Format: date
+             */
+            plan_date: string;
+        };
         /** RegisterIn */
         RegisterIn: {
             /**
@@ -1428,6 +1697,11 @@ export interface components {
             /** Wall Ms */
             wall_ms: number | null;
         };
+        /** ReturnIn */
+        ReturnIn: {
+            /** Reason */
+            reason: string;
+        };
         /**
          * Role
          * @enum {string}
@@ -1437,12 +1711,18 @@ export interface components {
         RouteOut: {
             /** Capacity Kg */
             capacity_kg: number;
+            /** Completed At */
+            completed_at: string | null;
             /** Cost Centavos */
             cost_centavos: number;
             /** Distance M */
             distance_m: number;
             /** Drive S */
             drive_s: number;
+            /** Driver Id */
+            driver_id: string | null;
+            /** Driver Name */
+            driver_name: string | null;
             /** Fuel L */
             fuel_l: number;
             /** Geometry */
@@ -1452,8 +1732,16 @@ export interface components {
             geometry_source: components["schemas"]["GeometrySource"];
             /** Load Kg */
             load_kg: number;
+            /**
+             * Route Id
+             * Format: uuid
+             */
+            route_id: string;
             /** Service S */
             service_s: number;
+            /** Started At */
+            started_at: string | null;
+            status: components["schemas"]["RouteStatus"];
             /** Stops */
             stops: components["schemas"]["StopOut"][];
             /**
@@ -1477,6 +1765,11 @@ export interface components {
             /** Served */
             served: number;
         };
+        /**
+         * RouteStatus
+         * @enum {string}
+         */
+        RouteStatus: "not_started" | "in_progress" | "completed";
         /** StatusHistoryOut */
         StatusHistoryOut: {
             /**
@@ -1511,21 +1804,48 @@ export interface components {
         };
         /** StopOut */
         StopOut: {
+            /** Completed At */
+            completed_at: string | null;
             /**
              * Delivery Id
              * Format: uuid
              */
             delivery_id: string;
+            failure_reason: components["schemas"]["FailureReason"] | null;
             /** Leg Distance M */
             leg_distance_m: number;
             /** Leg Duration S */
             leg_duration_s: number;
             /** Load After Kg */
             load_after_kg: number;
+            /** Note */
+            note: string | null;
             /** Reference */
             reference: string;
             /** Seq */
             seq: number;
+            status: components["schemas"]["StopStatus"];
+            /**
+             * Stop Id
+             * Format: uuid
+             */
+            stop_id: string;
+        };
+        /**
+         * StopStatus
+         * @enum {string}
+         */
+        StopStatus: "pending" | "delivered" | "failed";
+        /** StopStatusIn */
+        StopStatusIn: {
+            /** Note */
+            note?: string | null;
+            reason?: components["schemas"]["FailureReason"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "delivered" | "failed";
         };
         /** StopsIn */
         StopsIn: {
@@ -2667,6 +2987,42 @@ export interface operations {
             };
         };
     };
+    return_to_pending_api_v1_workspaces__workspace_id__deliveries__delivery_id__return_to_pending_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_drivers_api_v1_workspaces__workspace_id__drivers_get: {
         parameters: {
             query?: never;
@@ -2950,6 +3306,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_routes_api_v1_workspaces__workspace_id__me_routes_get: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverRouteOut"][];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3291,6 +3680,42 @@ export interface operations {
             };
         };
     };
+    publish_api_v1_workspaces__workspace_id__route_plans__plan_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_results_api_v1_workspaces__workspace_id__route_plans__plan_id__results_get: {
         parameters: {
             query?: never;
@@ -3310,6 +3735,176 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unpublish_api_v1_workspaces__workspace_id__route_plans__plan_id__unpublish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_stop_status_api_v1_workspaces__workspace_id__route_stops__stop_id__status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stop_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopStatusIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverRouteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_route_api_v1_workspaces__workspace_id__routes__route_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                route_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverRouteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_api_v1_workspaces__workspace_id__routes__route_id__assign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                route_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_route_api_v1_workspaces__workspace_id__routes__route_id__start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                route_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverRouteOut"];
                 };
             };
             /** @description Validation Error */

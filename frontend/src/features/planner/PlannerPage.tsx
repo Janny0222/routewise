@@ -25,12 +25,20 @@ import { workspacePath } from '@/layouts/nav-items'
 import { api } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
 import type { RoadAccess, RoutePreview } from '@/lib/api/types'
-import { formatDistance, formatDuration, formatNumber, vehicleColor } from '@/lib/labels'
+import {
+  DISPATCHED_PLAN_STATUSES,
+  formatDistance,
+  formatDuration,
+  formatNumber,
+  vehicleColor,
+} from '@/lib/labels'
 import { canWriteResources } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { isActiveJob, newIdempotencyKey, planKeys, plansApi, useJob, usePlan, useResults } from './api'
 import { OptimizeProgress } from './OptimizeProgress'
+import { PublishPanel } from './PublishPanel'
 import { EstimateNote, ResultsPanel, RoadCredit } from './ResultsPanel'
+import { RouteProgress } from './RouteProgress'
 import { usePlannerStore } from './store'
 
 const PlannerMap = lazy(() => import('@/components/map/PlannerMap').then((m) => ({ default: m.PlannerMap })))
@@ -63,7 +71,13 @@ export function PlannerPage() {
   const trackedJobId = jobId ?? plan.data?.active_job?.id ?? plan.data?.last_job?.id ?? null
   const job = useJob(workspace.id, trackedJobId)
   const running = job.data ? isActiveJob(job.data) : Boolean(trackedJobId)
-  const results = useResults(workspace.id, planId, plan.data?.status === 'ready')
+  // Published plans are frozen: no selection changes, no re-optimizing.
+  const locked = (DISPATCHED_PLAN_STATUSES as readonly string[]).includes(plan.data?.status ?? '')
+  const results = useResults(
+    workspace.id,
+    planId,
+    plan.data?.status === 'ready' || locked,
+  )
 
   // One planner per workspace: reset selections when switching workspaces.
   useEffect(() => {
@@ -275,6 +289,19 @@ export function PlannerPage() {
               currency={workspace.currency ?? 'PHP'}
             />
           )}
+          {showingResult && result && plan.data && locked && (
+            <RouteProgress workspaceId={workspace.id} plan={plan.data} routes={result.optimized.routes} canPlan={canPlan} />
+          )}
+          {showingResult && result && plan.data?.status === 'ready' && !resultStale && canPlan && result.optimized.routes.length > 0 && (
+            <PublishPanel
+              workspaceId={workspace.id}
+              planId={plan.data.id}
+              routes={result.optimized.routes}
+              timeZone={workspace.timezone ?? 'Asia/Manila'}
+            />
+          )}
+          <fieldset disabled={locked} className="m-0 min-w-0 space-y-5 border-0 p-0">
+            <legend className="sr-only">Plan selections</legend>
           {depots.isPending ? (
             <Skeleton className="h-10" />
           ) : !depot ? (
@@ -370,6 +397,7 @@ export function PlannerPage() {
               </div>
             )}
           </section>
+          </fieldset>
         </div>
 
         <div className="space-y-3 border-t p-4" inert={!store.panelOpen}>
@@ -423,10 +451,14 @@ export function PlannerPage() {
             </div>
           )}
           {finished?.status === 'cancelled' && <p className="text-muted-foreground text-xs">Optimization cancelled.</p>}
+          {locked && (
+            <p className="text-muted-foreground text-xs">Published plans can’t be changed — unpublish first.</p>
+          )}
           {canPlan && (
             <div className="flex items-start gap-2 text-xs">
               <Checkbox
                 id="planner-allow-drops"
+                disabled={locked}
                 checked={store.allowDrops}
                 onCheckedChange={(v) => store.setAllowDrops(v === true)}
                 aria-label="Allow leaving deliveries out if they don't fit"
@@ -440,7 +472,7 @@ export function PlannerPage() {
           {canPlan && (
             <Button
               className="w-full"
-              disabled={!depot || selected.length === 0 || store.vehicleIds.length === 0 || running || optimize.isPending}
+              disabled={locked || !depot || selected.length === 0 || store.vehicleIds.length === 0 || running || optimize.isPending}
               onClick={() => optimize.mutate()}
             >
               <Sparkles aria-hidden="true" />

@@ -36,7 +36,7 @@ function job(status: OptimizationJob['status'], extra: Partial<OptimizationJob> 
 function plan(extra: Partial<RoutePlan> = {}): RoutePlan {
   return {
     id: 'p-1', name: 'Route plan', warehouse_id: 'w-1', allow_drops: false, status: 'draft',
-    delivery_ids: ['d-a', 'd-b'], vehicle_ids: ['v-1'], active_job: null, last_job: null,
+    delivery_ids: ['d-a', 'd-b'], vehicle_ids: ['v-1'], active_job: null, last_job: null, plan_date: null, published_at: null,
     created_at: '2026-12-02T00:00:00Z', updated_at: '2026-12-02T00:00:00Z', ...extra,
   }
 }
@@ -47,7 +47,8 @@ function results(extra: Partial<PlanResults> = {}): PlanResults {
   const route = (distance: number, source: 'road' | 'straight_line_estimate') => ({
     vehicle_id: 'v-1', vehicle_name: 'Van 1', capacity_kg: 600, distance_m: distance, drive_s: 1800, service_s: 600,
     load_kg: 10, fuel_l: 1.2, cost_centavos: 45_000, geometry: line, geometry_source: source,
-    stops: [{ delivery_id: 'd-a', reference: 'MS-A', seq: 0, leg_distance_m: 4000, leg_duration_s: 600, load_after_kg: 10 }],
+    route_id: 'r-1', driver_id: null, driver_name: null, status: 'not_started' as const, started_at: null, completed_at: null,
+    stops: [{ delivery_id: 'd-a', reference: 'MS-A', seq: 0, leg_distance_m: 4000, leg_duration_s: 600, load_after_kg: 10, stop_id: 's-1', status: 'pending' as const, failure_reason: null, note: null, completed_at: null }],
   })
   return {
     job_id: 'j-1', stale: false, solver_status: 'SOLVED', time_limit_s: 10, wall_ms: 10_012,

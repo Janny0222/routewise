@@ -76,3 +76,9 @@ export function useResults(ws: string, id: string | undefined, enabled: boolean)
     enabled: Boolean(id) && enabled,
   })
 }
+
+export const dispatchApi = {
+  publish: async (ws: string, id: string, body: { plan_date: string; assignments: { vehicle_id: string; driver_id: string }[] }) =>
+    (await api.post<RoutePlan>(`${plans(ws)}/${id}/publish`, body)).data,
+  unpublish: async (ws: string, id: string) => (await api.post<RoutePlan>(`${plans(ws)}/${id}/unpublish`)).data,
+}
