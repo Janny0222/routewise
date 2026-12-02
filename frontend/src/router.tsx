@@ -71,7 +71,7 @@ const appRoutes: RouteObject[] = [
             ...page(async () => ({ Component: (await import('@/features/dashboard/OverviewPage')).OverviewPage })),
           },
           {
-            path: 'planner',
+            path: 'planner/:planId?',
             ...page(async () => ({ Component: (await import('@/features/planner/PlannerPage')).PlannerPage })),
           },
           {

@@ -29,16 +29,26 @@ export type PlannerStop = {
   /** 1-based position in the previewed route, when there is one. */
   seq: number | null
   selected: boolean
+  /** Vehicle color when the stop is on an optimized route. */
+  color?: string
+}
+
+export type PlannerResults = {
+  view: 'optimized' | 'baseline'
+  routes: { coordinates: number[][]; color: string; estimated: boolean }[]
+  baseline: { coordinates: number[][] }[]
 }
 
 type PlannerMapProps = {
   depot: { lng: number; lat: number; name: string } | null
   stops: PlannerStop[]
   route: { coordinates: number[][]; estimated: boolean } | null
+  /** Optimization result: one colored line per vehicle, plus the baseline. */
+  results?: PlannerResults | null
   mode3d: boolean
   onToggleStop: (id: string) => void
-  /** Bump to re-fit the camera to everything on the map. */
-  fitKey: number
+  /** Change to re-fit the camera to everything on the map (also changes with each new result). */
+  fitKey: number | string
 }
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -48,7 +58,13 @@ function stopsGeoJSON(stops: PlannerStop[]): FeatureCollection {
     type: 'FeatureCollection',
     features: stops.map((s) => ({
       type: 'Feature',
-      properties: { id: s.id, label: s.label, seq: s.seq === null ? '' : String(s.seq), selected: s.selected },
+      properties: {
+        id: s.id,
+        label: s.label,
+        seq: s.seq === null ? '' : String(s.seq),
+        selected: s.selected,
+        color: s.color ?? '',
+      },
       geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
     })),
   }
@@ -60,6 +76,32 @@ function lineGeoJSON(route: PlannerMapProps['route']): FeatureCollection {
     features: route
       ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: route.coordinates } }]
       : [],
+  }
+}
+
+/** Each route cut to `progress` (0–1) of its points: the draw-on animation. */
+function resultsGeoJSON(results: PlannerResults | null | undefined, progress: number): FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: (results?.routes ?? []).map((r) => ({
+      type: 'Feature',
+      properties: { color: r.color, estimated: r.estimated },
+      geometry: {
+        type: 'LineString',
+        coordinates: r.coordinates.slice(0, Math.max(2, Math.ceil(r.coordinates.length * progress))),
+      },
+    })),
+  }
+}
+
+function baselineGeoJSON(results: PlannerResults | null | undefined): FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: (results?.baseline ?? []).map((r) => ({
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'LineString', coordinates: r.coordinates },
+    })),
   }
 }
 
@@ -77,18 +119,19 @@ function pointGeoJSON(depot: PlannerMapProps['depot']): FeatureCollection {
  * (not one DOM marker per stop), so dozens of stops and a route stay smooth. Layers are
  * re-added whenever the base style reloads (theme switch), so nothing disappears.
  */
-export function PlannerMap({ depot, stops, route, mode3d, onToggleStop, fitKey }: PlannerMapProps) {
+export function PlannerMap({ depot, stops, route, results, mode3d, onToggleStop, fitKey }: PlannerMapProps) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibreMap | null>(null)
   const theme = useResolvedTheme()
   // Handlers registered once at mount read everything (theme included) from here, so a
   // style reload after a theme switch draws our layers in the *new* theme's colours.
-  const latest = useRef({ depot, stops, route, mode3d, theme })
+  const latest = useRef({ depot, stops, route, results, mode3d, theme })
+  const drawProgress = useRef(1)
   const onToggle = useRef(onToggleStop)
   const styleTheme = useRef(theme)
 
   useLayoutEffect(() => {
-    latest.current = { depot, stops, route, mode3d, theme }
+    latest.current = { depot, stops, route, results, mode3d, theme }
     onToggle.current = onToggleStop
   })
 
@@ -143,6 +186,8 @@ export function PlannerMap({ depot, stops, route, mode3d, onToggleStop, fitKey }
     instance.addSource('rw-route', { type: 'geojson', data: lineGeoJSON(r) })
     instance.addSource('rw-stops', { type: 'geojson', data: stopsGeoJSON(s) })
     instance.addSource('rw-depot', { type: 'geojson', data: pointGeoJSON(d) })
+    instance.addSource('rw-results', { type: 'geojson', data: resultsGeoJSON(latest.current.results, drawProgress.current) })
+    instance.addSource('rw-baseline', { type: 'geojson', data: baselineGeoJSON(latest.current.results) })
     if (instance.getSource('openmaptiles')) {
       instance.addLayer({
         id: 'rw-buildings',
@@ -178,13 +223,52 @@ export function PlannerMap({ depot, stops, route, mode3d, onToggleStop, fitKey }
         'line-dasharray': r?.estimated ? [1.5, 1.5] : [1, 0],
       },
     })
+    // Optimization result: baseline (grey, dashed) or one colored line per vehicle.
+    instance.addLayer({
+      id: 'rw-baseline',
+      type: 'line',
+      source: 'rw-baseline',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#64748b', 'line-width': 3.5, 'line-dasharray': [2, 1.5], 'line-opacity': 0.9 },
+    })
+    instance.addLayer({
+      id: 'rw-results-casing',
+      type: 'line',
+      source: 'rw-results',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': dark ? '#0b1220' : '#ffffff', 'line-width': 8, 'line-opacity': 0.9 },
+    })
+    instance.addLayer({
+      id: 'rw-results',
+      type: 'line',
+      source: 'rw-results',
+      filter: ['!', ['get', 'estimated']],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': ['get', 'color'], 'line-width': 4.5 },
+    })
+    instance.addLayer({
+      id: 'rw-results-estimated',
+      type: 'line',
+      source: 'rw-results',
+      filter: ['get', 'estimated'],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      // Estimates are dashed: a straight line must never look like a road.
+      paint: { 'line-color': ['get', 'color'], 'line-width': 4.5, 'line-dasharray': [1.5, 1.5] },
+    })
     instance.addLayer({
       id: 'rw-stops',
       type: 'circle',
       source: 'rw-stops',
       paint: {
         'circle-radius': ['case', ['get', 'selected'], 10, 6],
-        'circle-color': ['case', ['get', 'selected'], BRAND, '#94a3b8'],
+        'circle-color': [
+          'case',
+          ['!=', ['get', 'color'], ''],
+          ['get', 'color'],
+          ['get', 'selected'],
+          BRAND,
+          '#94a3b8',
+        ],
         'circle-stroke-color': dark ? '#0b1220' : '#ffffff',
         'circle-stroke-width': 2.5,
       },
@@ -220,17 +304,26 @@ export function PlannerMap({ depot, stops, route, mode3d, onToggleStop, fitKey }
    * still loading, which silently dropped updates (the route never appeared).
    */
   function sync(instance: MapLibreMap) {
-    const { depot: d, stops: s, route: r } = latest.current
+    const { depot: d, stops: s, route: r, results: res } = latest.current
     const stopsSource = instance.getSource('rw-stops') as GeoJSONSource | undefined
     if (!stopsSource) return
     stopsSource.setData(stopsGeoJSON(s))
     ;(instance.getSource('rw-depot') as GeoJSONSource).setData(pointGeoJSON(d))
     ;(instance.getSource('rw-route') as GeoJSONSource).setData(lineGeoJSON(r))
     instance.setPaintProperty('rw-route', 'line-dasharray', r?.estimated ? [1.5, 1.5] : [1, 0])
+    ;(instance.getSource('rw-results') as GeoJSONSource).setData(resultsGeoJSON(res, drawProgress.current))
+    ;(instance.getSource('rw-baseline') as GeoJSONSource).setData(baselineGeoJSON(res))
+    const baselineView = res?.view === 'baseline'
+    for (const id of ['rw-results-casing', 'rw-results', 'rw-results-estimated']) {
+      instance.setLayoutProperty(id, 'visibility', baselineView ? 'none' : 'visible')
+    }
+    instance.setLayoutProperty('rw-baseline', 'visibility', baselineView ? 'visible' : 'none')
     // Record what was drawn, for tests and debugging (a canvas can't be inspected).
     if (container.current) {
       container.current.dataset.routePoints = String(r?.coordinates.length ?? 0)
       container.current.dataset.numberedStops = String(s.filter((p) => p.seq !== null).length)
+      container.current.dataset.routes = String(res?.routes.length ?? 0)
+      container.current.dataset.view = res ? res.view : 'none'
     }
   }
 
@@ -238,7 +331,28 @@ export function PlannerMap({ depot, stops, route, mode3d, onToggleStop, fitKey }
     if (map.current) sync(map.current)
     // sync reads the latest props from a ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stops, depot, route])
+  }, [stops, depot, route, results?.view])
+
+  // Draw new result routes on over ~0.9 s (instantly with reduced motion).
+  const routesKey = results?.routes.map((r) => r.coordinates.length).join(',') ?? ''
+  useEffect(() => {
+    if (!routesKey || reducedMotion()) {
+      drawProgress.current = 1
+      if (map.current) sync(map.current)
+      return
+    }
+    let frame = 0
+    const start = performance.now()
+    const step = (now: number) => {
+      drawProgress.current = Math.min(1, (now - start) / 900)
+      if (map.current) sync(map.current)
+      if (drawProgress.current < 1) frame = requestAnimationFrame(step)
+    }
+    drawProgress.current = 0
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routesKey])
 
   // 2D / 3D.
   useEffect(() => {
@@ -253,9 +367,10 @@ export function PlannerMap({ depot, stops, route, mode3d, onToggleStop, fitKey }
   // Fit to everything on request.
   useEffect(() => {
     const instance = map.current
-    const { depot: d, stops: s, route: r, mode3d: m3 } = latest.current
+    const { depot: d, stops: s, route: r, results: res, mode3d: m3 } = latest.current
     if (!instance) return
     const bounds = new LngLatBounds()
+    res?.routes.forEach((line) => line.coordinates.forEach((c) => bounds.extend([c[0], c[1]])))
     if (d) bounds.extend([d.lng, d.lat])
     s.forEach((p) => bounds.extend([p.lng, p.lat]))
     r?.coordinates.forEach((c) => bounds.extend([c[0], c[1]]))

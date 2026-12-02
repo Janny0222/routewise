@@ -1,17 +1,17 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Box,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Info,
   Maximize,
   Route,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { NativeSelect } from '@/components/NativeSelect'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -25,21 +25,15 @@ import { workspacePath } from '@/layouts/nav-items'
 import { api } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
 import type { RoadAccess, RoutePreview } from '@/lib/api/types'
-import { formatDistance, formatDuration, formatNumber } from '@/lib/labels'
+import { formatDistance, formatDuration, formatNumber, vehicleColor } from '@/lib/labels'
 import { canWriteResources } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
+import { isActiveJob, newIdempotencyKey, planKeys, plansApi, useJob, usePlan, useResults } from './api'
+import { OptimizeProgress } from './OptimizeProgress'
+import { EstimateNote, ResultsPanel, RoadCredit } from './ResultsPanel'
 import { usePlannerStore } from './store'
 
 const PlannerMap = lazy(() => import('@/components/map/PlannerMap').then((m) => ({ default: m.PlannerMap })))
-
-function EstimateNote() {
-  return (
-    <p className="text-warning flex items-start gap-1.5 text-xs font-medium">
-      <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-      Straight-line estimate, not road data. Real roads appear once openrouteservice is connected.
-    </p>
-  )
-}
 
 export function PlannerPage() {
   const workspace = useCurrentWorkspace()
@@ -59,11 +53,33 @@ export function PlannerPage() {
       }),
   })
   const [fitKey, setFitKey] = useState(0)
+  const { planId } = useParams()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const plan = usePlan(workspace.id, planId)
+  const [jobId, setJobId] = useState<string | null>(null)
+  const trackedJobId = jobId ?? plan.data?.active_job?.id ?? null
+  const job = useJob(workspace.id, trackedJobId)
+  const running = job.data ? isActiveJob(job.data) : Boolean(trackedJobId)
+  const results = useResults(workspace.id, planId, plan.data?.status === 'ready')
 
   // One planner per workspace: reset selections when switching workspaces.
   useEffect(() => {
     if (store.workspaceId !== workspace.id) store.reset(workspace.id)
   }, [store, workspace.id])
+
+  // Opening a saved plan (e.g. after a reload) restores its selections once.
+  useEffect(() => {
+    if (plan.data && store.planId !== plan.data.id) store.hydrate(plan.data)
+  }, [plan.data, store])
+
+  // When the tracked job finishes, refresh the plan and its results.
+  const jobStatus = job.data?.status
+  useEffect(() => {
+    if (!planId || !jobStatus || jobStatus === 'queued' || jobStatus === 'processing') return
+    void queryClient.invalidateQueries({ queryKey: planKeys.plan(workspace.id, planId) })
+    void queryClient.invalidateQueries({ queryKey: planKeys.results(workspace.id, planId) })
+  }, [jobStatus, planId, queryClient, workspace.id])
 
   const locatedDepots = (depots.data ?? []).filter((d) => d.lat !== null && d.lng !== null)
   const depot =
@@ -97,6 +113,52 @@ export function PlannerPage() {
       })).data,
     onSuccess: () => setFitKey((k) => k + 1),
   })
+  const optimize = useMutation({
+    mutationFn: async () => {
+      const body = {
+        warehouse_id: depot?.id as string,
+        delivery_ids: selected,
+        vehicle_ids: store.vehicleIds,
+        allow_drops: store.allowDrops,
+      }
+      const saved = planId
+        ? await plansApi.update(workspace.id, planId, body)
+        : await plansApi.create(workspace.id, { name: 'Route plan', ...body })
+      store.setPlanId(saved.id)
+      if (!planId) void navigate(workspacePath(workspace.id, `planner/${saved.id}`), { replace: true })
+      return plansApi.optimize(workspace.id, saved.id, newIdempotencyKey())
+    },
+    onSuccess: (started) => {
+      queryClient.setQueryData(planKeys.job(workspace.id, started.id), started)
+      setJobId(started.id)
+      store.setView('optimized')
+    },
+  })
+  const cancel = useMutation({
+    mutationFn: () => plansApi.cancel(workspace.id, trackedJobId as string),
+    onSuccess: (cancelled) => queryClient.setQueryData(planKeys.job(workspace.id, cancelled.id), cancelled),
+  })
+  const result = results.data ?? null
+  const savedSelection = plan.data
+    ? [plan.data.warehouse_id, plan.data.delivery_ids.join(','), plan.data.vehicle_ids.join(','), plan.data.allow_drops].join('|')
+    : ''
+  const localSelection = [depot?.id, selected.join(','), store.vehicleIds.join(','), store.allowDrops].join('|')
+  const resultStale = Boolean(result && plan.data && savedSelection !== localSelection)
+  const finished = job.data && !running ? job.data : null
+  const showingResult = Boolean(result && !running)
+  const vehicleIndex = new Map(result?.optimized.routes.map((r, i) => [r.vehicle_id, i]) ?? [])
+  const resultStops = new Map<string, { seq: number; color: string }>()
+  if (showingResult && result) {
+    const shown = store.view === 'baseline' ? result.baseline.routes : result.optimized.routes
+    shown.forEach((r) =>
+      r.stops.forEach((st, n) =>
+        resultStops.set(st.delivery_id, {
+          seq: n + 1,
+          color: store.view === 'baseline' ? '#64748b' : vehicleColor(vehicleIndex.get(r.vehicle_id) ?? 0),
+        }),
+      ),
+    )
+  }
   // Each result describes the selection it was run for; hide it once that changes.
   // (One key per result: a newer preview must not revive an older check.)
   const [checkKey, setCheckKey] = useState('')
@@ -113,8 +175,9 @@ export function PlannerPage() {
       lng: d.lng as number,
       lat: d.lat as number,
       label: d.reference,
-      seq: seqOf.get(d.id) ?? null,
+      seq: resultStops.get(d.id)?.seq ?? seqOf.get(d.id) ?? null,
       selected: selected.includes(d.id),
+      color: resultStops.get(d.id)?.color,
     }))
 
   return (
@@ -123,10 +186,23 @@ export function PlannerPage() {
         <PlannerMap
           depot={depot ? { lng: depot.lng as number, lat: depot.lat as number, name: depot.name } : null}
           stops={stops}
-          route={route ? { coordinates: route.geometry.coordinates, estimated: route.estimated } : null}
+          route={!showingResult && route ? { coordinates: route.geometry.coordinates, estimated: route.estimated } : null}
+          results={
+            showingResult && result
+              ? {
+                  view: store.view,
+                  routes: result.optimized.routes.map((r, i) => ({
+                    coordinates: r.geometry.coordinates as number[][],
+                    color: vehicleColor(i),
+                    estimated: r.geometry_source === 'straight_line_estimate',
+                  })),
+                  baseline: result.baseline.routes.map((r) => ({ coordinates: r.geometry.coordinates as number[][] })),
+                }
+              : null
+          }
           mode3d={store.mode3d}
           onToggleStop={store.toggleDelivery}
-          fitKey={fitKey}
+          fitKey={`${fitKey}:${result?.job_id ?? ''}`}
         />
       </Suspense>
 
@@ -162,7 +238,7 @@ export function PlannerPage() {
           <div className="min-w-0 flex-1">
             <h1 className="text-lg font-bold tracking-tight">Route planner</h1>
             <p className="text-muted-foreground mt-0.5 text-xs" inert={!store.panelOpen}>
-              Check road access and preview a route. Automatic optimization arrives in the next update.
+              Pick a depot, deliveries and vehicles, then optimize. Results are the best found in the time limit.
             </p>
           </div>
           <Button
@@ -188,6 +264,15 @@ export function PlannerPage() {
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto p-4" inert={!store.panelOpen}>
+          {showingResult && result && (
+            <ResultsPanel
+              results={result}
+              stale={resultStale}
+              view={store.view}
+              onView={store.setView}
+              currency={workspace.currency ?? 'PHP'}
+            />
+          )}
           {depots.isPending ? (
             <Skeleton className="h-10" />
           ) : !depot ? (
@@ -308,7 +393,7 @@ export function PlannerPage() {
               {access.estimated && !route && <EstimateNote />}
             </div>
           )}
-          {route && (
+          {route && !showingResult && (
             <section aria-label="Route preview" className="bg-card rounded-lg border p-3">
               <div className="flex items-baseline gap-4">
                 <span className="tabular text-lg font-semibold">{formatDistance(route.distance_m)}</span>
@@ -317,18 +402,48 @@ export function PlannerPage() {
               <p className="text-muted-foreground mt-1 text-xs">
                 Driving time only, in the order you picked the stops, returning to the depot. Not optimized.
               </p>
-              {route.estimated ? (
-                <div className="mt-1.5"><EstimateNote /></div>
-              ) : (
-                <p className="text-muted-foreground mt-1.5 text-[11px]">
-                  Road data ©{' '}
-                  <a className="underline" href="https://openrouteservice.org/" target="_blank" rel="noreferrer">
-                    openrouteservice
-                  </a>{' '}
-                  by HeiGIT · Map data © OpenStreetMap contributors
-                </p>
-              )}
+              <div className="mt-1.5">{route.estimated ? <EstimateNote /> : <RoadCredit />}</div>
             </section>
+          )}
+          {running && job.data && (
+            <OptimizeProgress job={job.data} onCancel={() => cancel.mutate()} cancelling={cancel.isPending} />
+          )}
+          {optimize.isError && <FormAlert>{errorMessage(optimize.error)}</FormAlert>}
+          {cancel.isError && <FormAlert>{errorMessage(cancel.error)}</FormAlert>}
+          {finished?.status === 'failed' && (
+            <div className="space-y-2">
+              <FormAlert>{finished.error_message ?? 'Optimization failed.'}</FormAlert>
+              {['INFEASIBLE', 'NO_SOLUTION_FOUND'].includes(finished.error_code ?? '') && !store.allowDrops && (
+                <Button size="sm" variant="outline" onClick={() => store.setAllowDrops(true)}>
+                  Allow dropping deliveries
+                </Button>
+              )}
+            </div>
+          )}
+          {finished?.status === 'cancelled' && <p className="text-muted-foreground text-xs">Optimization cancelled.</p>}
+          {canPlan && (
+            <div className="flex items-start gap-2 text-xs">
+              <Checkbox
+                id="planner-allow-drops"
+                checked={store.allowDrops}
+                onCheckedChange={(v) => store.setAllowDrops(v === true)}
+                aria-label="Allow leaving deliveries out if they don't fit"
+                className="mt-0.5"
+              />
+              <label htmlFor="planner-allow-drops">
+                Allow leaving deliveries out if they don’t fit (they’re listed as unassigned)
+              </label>
+            </div>
+          )}
+          {canPlan && (
+            <Button
+              className="w-full"
+              disabled={!depot || selected.length === 0 || store.vehicleIds.length === 0 || running || optimize.isPending}
+              onClick={() => optimize.mutate()}
+            >
+              <Sparkles aria-hidden="true" />
+              Optimize
+            </Button>
           )}
           {canPlan && (
             <div className="grid grid-cols-2 gap-2">
@@ -344,6 +459,7 @@ export function PlannerPage() {
                 Check road access
               </Button>
               <Button
+                variant="outline"
                 disabled={!depot || selected.length === 0 || preview.isPending}
                 onClick={() => {
                   const key = selectionKey

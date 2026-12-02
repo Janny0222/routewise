@@ -59,3 +59,11 @@ export type CsvRow = Schemas['CsvRowOut']
 export type RoadAccess = Schemas['AccessOut']
 export type StopAccess = Schemas['StopAccess']
 export type RoutePreview = Schemas['PreviewOut']
+
+// Phase 6 — route plans and optimization
+export type RoutePlan = Schemas['PlanOut']
+export type PlanInput = Schemas['PlanIn']
+export type OptimizationJob = Schemas['JobOut']
+export type PlanResults = Schemas['ResultsOut']
+export type PlanRoute = Schemas['RouteOut']
+export type UnassignedDelivery = Schemas['UnassignedOut']

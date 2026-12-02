@@ -474,6 +474,113 @@ export interface paths {
         patch: operations["change_member_role_api_v1_workspaces__workspace_id__members__user_id__patch"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/optimization-jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Job */
+        get: operations["get_job_api_v1_workspaces__workspace_id__optimization_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/optimization-jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Job */
+        post: operations["cancel_job_api_v1_workspaces__workspace_id__optimization_jobs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/route-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Plans */
+        get: operations["list_plans_api_v1_workspaces__workspace_id__route_plans_get"];
+        put?: never;
+        /** Create Plan */
+        post: operations["create_plan_api_v1_workspaces__workspace_id__route_plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/route-plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Plan */
+        get: operations["get_plan_api_v1_workspaces__workspace_id__route_plans__plan_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Plan */
+        patch: operations["update_plan_api_v1_workspaces__workspace_id__route_plans__plan_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/route-plans/{plan_id}/optimize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Optimize
+         * @description Queue an optimization run. Repeat the same Idempotency-Key to get the same job.
+         */
+        post: operations["optimize_api_v1_workspaces__workspace_id__route_plans__plan_id__optimize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/route-plans/{plan_id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Results */
+        get: operations["get_results_api_v1_workspaces__workspace_id__route_plans__plan_id__results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/routing/check": {
         parameters: {
             query?: never;
@@ -702,6 +809,15 @@ export interface components {
             precision: "address" | "street" | "area" | "city";
             /** Provider */
             provider: string;
+        };
+        /** ComparisonOut */
+        ComparisonOut: {
+            cost_centavos: components["schemas"]["Triple"];
+            distance_m: components["schemas"]["Triple"];
+            duration_s: components["schemas"]["Triple"];
+            /** Like For Like */
+            like_for_like: boolean;
+            served: components["schemas"]["Triple"];
         };
         /** CsvImportOut */
         CsvImportOut: {
@@ -949,6 +1065,11 @@ export interface components {
             /** Candidates */
             candidates: components["schemas"]["CandidateOut"][];
         };
+        /**
+         * GeometrySource
+         * @enum {string}
+         */
+        GeometrySource: "road" | "straight_line_estimate";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1007,6 +1128,46 @@ export interface components {
             id: string;
             role: components["schemas"]["Role"];
         };
+        /** JobOut */
+        JobOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code: string | null;
+            /** Error Message */
+            error_message: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Route Plan Id
+             * Format: uuid
+             */
+            route_plan_id: string;
+            stage: components["schemas"]["JobStage"] | null;
+            /** Started At */
+            started_at: string | null;
+            status: components["schemas"]["JobStatus"];
+            /** Time Limit S */
+            time_limit_s: number | null;
+        };
+        /**
+         * JobStage
+         * @enum {string}
+         */
+        JobStage: "matrix" | "solving" | "geometry" | "saving";
+        /**
+         * JobStatus
+         * @enum {string}
+         */
+        JobStatus: "queued" | "processing" | "completed" | "failed" | "cancelled";
         /** Leg */
         Leg: {
             /** Distance M */
@@ -1117,6 +1278,80 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** PlanIn */
+        PlanIn: {
+            /**
+             * Allow Drops
+             * @default false
+             */
+            allow_drops?: boolean;
+            /** Delivery Ids */
+            delivery_ids: string[];
+            /**
+             * Name
+             * @default Route plan
+             */
+            name?: string;
+            /** Vehicle Ids */
+            vehicle_ids: string[];
+            /**
+             * Warehouse Id
+             * Format: uuid
+             */
+            warehouse_id: string;
+        };
+        /** PlanOut */
+        PlanOut: {
+            active_job: components["schemas"]["JobOut"] | null;
+            /** Allow Drops */
+            allow_drops: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Delivery Ids */
+            delivery_ids: string[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            last_job: components["schemas"]["JobOut"] | null;
+            /** Name */
+            name: string;
+            status: components["schemas"]["PlanStatus"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Vehicle Ids */
+            vehicle_ids: string[];
+            /**
+             * Warehouse Id
+             * Format: uuid
+             */
+            warehouse_id: string;
+        };
+        /** PlanPatch */
+        PlanPatch: {
+            /** Allow Drops */
+            allow_drops?: boolean | null;
+            /** Delivery Ids */
+            delivery_ids?: string[] | null;
+            /** Name */
+            name?: string | null;
+            /** Vehicle Ids */
+            vehicle_ids?: string[] | null;
+            /** Warehouse Id */
+            warehouse_id?: string | null;
+        };
+        /**
+         * PlanStatus
+         * @enum {string}
+         */
+        PlanStatus: "draft" | "optimizing" | "ready";
         /** PreviewIn */
         PreviewIn: {
             /** Delivery Ids */
@@ -1168,11 +1403,80 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** ResultsOut */
+        ResultsOut: {
+            baseline: components["schemas"]["RouteSetOut"];
+            /** Baseline Unassigned */
+            baseline_unassigned: components["schemas"]["UnassignedOut"][];
+            comparison: components["schemas"]["ComparisonOut"];
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            optimized: components["schemas"]["RouteSetOut"];
+            /** Solver Status */
+            solver_status: string | null;
+            /** Stale */
+            stale: boolean;
+            /** Time Limit S */
+            time_limit_s: number | null;
+            /** Unassigned */
+            unassigned: components["schemas"]["UnassignedOut"][];
+            /** Wall Ms */
+            wall_ms: number | null;
+        };
         /**
          * Role
          * @enum {string}
          */
         Role: "owner" | "admin" | "dispatcher" | "driver" | "viewer";
+        /** RouteOut */
+        RouteOut: {
+            /** Capacity Kg */
+            capacity_kg: number;
+            /** Cost Centavos */
+            cost_centavos: number;
+            /** Distance M */
+            distance_m: number;
+            /** Drive S */
+            drive_s: number;
+            /** Fuel L */
+            fuel_l: number;
+            /** Geometry */
+            geometry: {
+                [key: string]: unknown;
+            };
+            geometry_source: components["schemas"]["GeometrySource"];
+            /** Load Kg */
+            load_kg: number;
+            /** Service S */
+            service_s: number;
+            /** Stops */
+            stops: components["schemas"]["StopOut"][];
+            /**
+             * Vehicle Id
+             * Format: uuid
+             */
+            vehicle_id: string;
+            /** Vehicle Name */
+            vehicle_name: string;
+        };
+        /** RouteSetOut */
+        RouteSetOut: {
+            /** Cost Centavos */
+            cost_centavos: number;
+            /** Distance M */
+            distance_m: number;
+            /** Duration S */
+            duration_s: number;
+            /** Routes */
+            routes: components["schemas"]["RouteOut"][];
+            /** Served */
+            served: number;
+        };
         /** StatusHistoryOut */
         StatusHistoryOut: {
             /**
@@ -1205,6 +1509,24 @@ export interface components {
             /** To Depot S */
             to_depot_s: number | null;
         };
+        /** StopOut */
+        StopOut: {
+            /**
+             * Delivery Id
+             * Format: uuid
+             */
+            delivery_id: string;
+            /** Leg Distance M */
+            leg_distance_m: number;
+            /** Leg Duration S */
+            leg_duration_s: number;
+            /** Load After Kg */
+            load_after_kg: number;
+            /** Reference */
+            reference: string;
+            /** Seq */
+            seq: number;
+        };
         /** StopsIn */
         StopsIn: {
             /** Delivery Ids */
@@ -1214,6 +1536,32 @@ export interface components {
              * Format: uuid
              */
             warehouse_id: string;
+        };
+        /**
+         * Triple
+         * @description Baseline, optimized, and optimized − baseline (negative = less).
+         */
+        Triple: {
+            /** Baseline */
+            baseline: number;
+            /** Delta */
+            delta: number;
+            /** Optimized */
+            optimized: number;
+        };
+        /** UnassignedOut */
+        UnassignedOut: {
+            /**
+             * Delivery Id
+             * Format: uuid
+             */
+            delivery_id: string;
+            /** Detail */
+            detail: string | null;
+            /** Reason Code */
+            reason_code: string;
+            /** Reference */
+            reference: string;
         };
         /** UserOut */
         UserOut: {
@@ -2698,6 +3046,270 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_job_api_v1_workspaces__workspace_id__optimization_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_job_api_v1_workspaces__workspace_id__optimization_jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_plans_api_v1_workspaces__workspace_id__route_plans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_plan_api_v1_workspaces__workspace_id__route_plans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_plan_api_v1_workspaces__workspace_id__route_plans__plan_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_plan_api_v1_workspaces__workspace_id__route_plans__plan_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    optimize_api_v1_workspaces__workspace_id__route_plans__plan_id__optimize_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                plan_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_results_api_v1_workspaces__workspace_id__route_plans__plan_id__results_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsOut"];
                 };
             };
             /** @description Validation Error */

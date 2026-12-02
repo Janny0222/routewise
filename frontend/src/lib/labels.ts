@@ -87,3 +87,48 @@ export function formatDuration(seconds: number | null | undefined): string {
   if (minutes < 60) return `${minutes} min`
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`
 }
+
+/** Why a delivery isn't on a route, in plain words (reason codes from the optimizer). */
+export const unassignedReasonLabels: Record<string, string> = {
+  UNREACHABLE: 'No road reaches this stop. Check its pin.',
+  DEMAND_EXCEEDS_ANY_CAPACITY: 'Heavier than any selected vehicle can carry.',
+  DROPPED_CAPACITY: 'Not enough vehicle capacity for every delivery.',
+  DROPPED_BY_SOLVER: 'Left out to make the other routes possible.',
+  DOES_NOT_FIT: 'Didn’t fit in your pick order.',
+  NO_LONGER_PLANNABLE: 'Changed or cancelled after you pressed Optimize.',
+}
+
+/** Honest progress: the stage the worker is in, never a made-up percentage. */
+export function jobStageLabel(status: string, stage: string | null, timeLimitS: number | null): string {
+  if (status === 'queued') return 'Waiting for the optimizer…'
+  switch (stage) {
+    case 'matrix':
+      return 'Getting road distances…'
+    case 'solving':
+      return `Searching for better routes (up to ${timeLimitS ?? 10} s)…`
+    case 'geometry':
+      return 'Drawing routes on roads…'
+    case 'saving':
+      return 'Saving results…'
+    default:
+      return 'Starting…'
+  }
+}
+
+/** One color per vehicle on the map and in the result cards (teal first: the brand). */
+export const VEHICLE_COLORS = ['#0d9488', '#2563eb', '#d97706', '#9333ea', '#db2777'] as const
+
+export function vehicleColor(index: number): string {
+  return VEHICLE_COLORS[index % VEHICLE_COLORS.length]
+}
+
+/** 45000 centavos → "₱450.00". */
+export function formatMoney(centavos: number, currency = 'PHP'): string {
+  return new Intl.NumberFormat('en-PH', { style: 'currency', currency }).format(centavos / 100)
+}
+
+/** A signed change: "−3.0 km", "+1.0 km", or "No change" (true minus sign, never spun). */
+export function formatDelta(delta: number, format: (abs: number) => string): string {
+  if (delta === 0) return 'No change'
+  return `${delta < 0 ? '−' : '+'}${format(Math.abs(delta))}`
+}
