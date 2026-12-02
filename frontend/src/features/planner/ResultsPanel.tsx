@@ -1,6 +1,6 @@
 import { Info, Sparkles } from 'lucide-react'
 import type { PlanResults } from '@/lib/api/types'
-import { formatDistance, formatDuration, formatMoney, formatNumber, vehicleColor } from '@/lib/labels'
+import { formatClock, formatDistance, formatDuration, formatMoney, formatNumber, vehicleColor } from '@/lib/labels'
 import { cn } from '@/lib/utils'
 import { Comparison } from './Comparison'
 import type { ResultView } from './store'
@@ -34,16 +34,19 @@ export function ResultsPanel({
   view,
   onView,
   currency,
+  timeZone,
 }: {
   results: PlanResults
   stale: boolean
   view: ResultView
   onView: (view: ResultView) => void
   currency: string
+  timeZone: string
 }) {
   const routes = results.optimized.routes
   const anyEstimate = routes.some((r) => r.geometry_source === 'straight_line_estimate')
   const anyRoad = routes.some((r) => r.geometry_source === 'road')
+  const timed = routes.some((r) => r.planned_start)
 
   return (
     <section aria-label="Optimization result" className="space-y-3">
@@ -86,6 +89,9 @@ export function ResultsPanel({
               <span className="flex-1 text-sm font-semibold">{r.vehicle_name}</span>
               <span className="tabular font-semibold">{formatDistance(r.distance_m)}</span>
             </div>
+            {r.planned_start && r.planned_end && (
+              <p className="tabular mt-0.5">{`${formatClock(r.planned_start, timeZone)} – ${formatClock(r.planned_end, timeZone)} planned`}</p>
+            )}
             <dl className="text-muted-foreground tabular mt-1 grid grid-cols-3 gap-1">
               <div><dt className="sr-only">Time</dt><dd>{formatDuration(r.drive_s + r.service_s)}</dd></div>
               <div><dt className="sr-only">Load</dt><dd>{`${formatNumber(r.load_kg)} / ${formatNumber(r.capacity_kg)} kg`}</dd></div>
@@ -94,12 +100,15 @@ export function ResultsPanel({
             <ol className="mt-1.5 flex flex-wrap gap-1" aria-label={`${r.vehicle_name} stops in order`}>
               {r.stops.map((s, n) => (
                 <li key={s.delivery_id} className="bg-muted rounded px-1.5 py-0.5 font-mono">
-                  {n + 1}. {s.reference}
+                  {`${n + 1}. ${s.reference}${s.planned_arrival ? ` · ${formatClock(s.planned_arrival, timeZone)}` : ''}`}
                 </li>
               ))}
             </ol>
           </article>
         ))}
+        {timed && (
+          <p className="text-muted-foreground text-[11px]">Times are planned from road travel times — no live traffic.</p>
+        )}
         {anyEstimate && <EstimateNote />}
         {anyRoad && <RoadCredit />}
       </div>

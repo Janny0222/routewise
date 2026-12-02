@@ -16,6 +16,8 @@ import { NativeSelect } from '@/components/NativeSelect'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FormAlert } from '@/features/auth/FormAlert'
 import { deliveriesApi, needsLocation, useDeliverySummary } from '@/features/deliveries/api'
@@ -27,6 +29,8 @@ import { errorMessage } from '@/lib/api/errors'
 import type { RoadAccess, RoutePreview } from '@/lib/api/types'
 import {
   DISPATCHED_PLAN_STATUSES,
+  objectiveLabels,
+  todayIn,
   formatDistance,
   formatDuration,
   formatNumber,
@@ -39,7 +43,7 @@ import { OptimizeProgress } from './OptimizeProgress'
 import { PublishPanel } from './PublishPanel'
 import { EstimateNote, ResultsPanel, RoadCredit } from './ResultsPanel'
 import { RouteProgress } from './RouteProgress'
-import { usePlannerStore } from './store'
+import { type Objective, usePlannerStore } from './store'
 
 const PlannerMap = lazy(() => import('@/components/map/PlannerMap').then((m) => ({ default: m.PlannerMap })))
 
@@ -61,6 +65,8 @@ export function PlannerPage() {
       }),
   })
   const [fitKey, setFitKey] = useState(0)
+  const timeZone = workspace.timezone ?? 'Asia/Manila'
+  const planDate = store.planDate ?? todayIn(timeZone)
   const { planId } = useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -136,6 +142,8 @@ export function PlannerPage() {
         delivery_ids: selected,
         vehicle_ids: store.vehicleIds,
         allow_drops: store.allowDrops,
+        plan_date: planDate,
+        objective: store.objective,
       }
       const saved = planId
         ? await plansApi.update(workspace.id, planId, body)
@@ -156,9 +164,23 @@ export function PlannerPage() {
   })
   const result = results.data ?? null
   const savedSelection = plan.data
-    ? [plan.data.warehouse_id, plan.data.delivery_ids.join(','), plan.data.vehicle_ids.join(','), plan.data.allow_drops].join('|')
+    ? [
+        plan.data.warehouse_id,
+        plan.data.delivery_ids.join(','),
+        plan.data.vehicle_ids.join(','),
+        plan.data.allow_drops,
+        plan.data.plan_date,
+        plan.data.objective,
+      ].join('|')
     : ''
-  const localSelection = [depot?.id, selected.join(','), store.vehicleIds.join(','), store.allowDrops].join('|')
+  const localSelection = [
+    depot?.id,
+    selected.join(','),
+    store.vehicleIds.join(','),
+    store.allowDrops,
+    planDate,
+    store.objective,
+  ].join('|')
   // A published plan can't change (the server refuses), so its result is never stale —
   // even though its deliveries have left the "plannable" list the planner shows.
   const resultStale = Boolean(result && plan.data && !locked && savedSelection !== localSelection)
@@ -303,6 +325,7 @@ export function PlannerPage() {
               view={store.view}
               onView={store.setView}
               currency={workspace.currency ?? 'PHP'}
+              timeZone={timeZone}
             />
           )}
           {showingResult && result && plan.data && locked && (
@@ -313,11 +336,31 @@ export function PlannerPage() {
               workspaceId={workspace.id}
               planId={plan.data.id}
               routes={result.optimized.routes}
-              timeZone={workspace.timezone ?? 'Asia/Manila'}
+              planDate={plan.data.plan_date ?? planDate}
             />
           )}
           <fieldset disabled={locked} className="m-0 min-w-0 space-y-5 border-0 p-0">
             <legend className="sr-only">Plan selections</legend>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="planner-date">Date</Label>
+                <Input
+                  id="planner-date"
+                  type="date"
+                  value={planDate}
+                  onChange={(e) => e.target.value && store.setPlanDate(e.target.value)}
+                />
+              </div>
+              <NativeSelect
+                label="Optimize for"
+                value={store.objective}
+                onChange={(e) => store.setObjective(e.target.value as Objective)}
+              >
+                {Object.entries(objectiveLabels).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </NativeSelect>
+            </div>
           {depots.isPending ? (
             <Skeleton className="h-10" />
           ) : !depot ? (

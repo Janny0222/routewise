@@ -5,6 +5,7 @@ import { WorkspaceLayout } from '@/features/workspaces/WorkspaceLayout'
 import type { Delivery, OptimizationJob, PlanResults, RoutePlan } from '@/lib/api/types'
 import { apiUrl, server } from '@/test/msw'
 import { fixtures, meWith, renderRoutes } from '@/test/render'
+import { todayIn } from '@/lib/labels'
 import { usePlannerStore } from './store'
 import { PlannerPage } from './PlannerPage'
 
@@ -36,7 +37,7 @@ function job(status: OptimizationJob['status'], extra: Partial<OptimizationJob> 
 function plan(extra: Partial<RoutePlan> = {}): RoutePlan {
   return {
     id: 'p-1', name: 'Route plan', warehouse_id: 'w-1', allow_drops: false, status: 'draft',
-    delivery_ids: ['d-a', 'd-b'], vehicle_ids: ['v-1'], active_job: null, last_job: null, plan_date: null, published_at: null,
+    delivery_ids: ['d-a', 'd-b'], vehicle_ids: ['v-1'], active_job: null, last_job: null, plan_date: null, published_at: null, objective: 'distance',
     created_at: '2026-12-02T00:00:00Z', updated_at: '2026-12-02T00:00:00Z', ...extra,
   }
 }
@@ -48,7 +49,8 @@ function results(extra: Partial<PlanResults> = {}): PlanResults {
     vehicle_id: 'v-1', vehicle_name: 'Van 1', capacity_kg: 600, distance_m: distance, drive_s: 1800, service_s: 600,
     load_kg: 10, fuel_l: 1.2, cost_centavos: 45_000, geometry: line, geometry_source: source,
     route_id: 'r-1', driver_id: null, driver_name: null, status: 'not_started' as const, started_at: null, completed_at: null,
-    stops: [{ delivery_id: 'd-a', reference: 'MS-A', seq: 0, leg_distance_m: 4000, leg_duration_s: 600, load_after_kg: 10, lat: 14.6, lng: 121.05, stop_id: 's-1', status: 'pending' as const, failure_reason: null, note: null, completed_at: null }],
+    planned_start: null as string | null, planned_end: null as string | null,
+    stops: [{ delivery_id: 'd-a', reference: 'MS-A', seq: 0, leg_distance_m: 4000, leg_duration_s: 600, load_after_kg: 10, lat: 14.6, lng: 121.05, planned_arrival: null as string | null, window_start: null, window_end: null, stop_id: 's-1', status: 'pending' as const, failure_reason: null, note: null, completed_at: null }],
   })
   return {
     job_id: 'j-1', stale: false, solver_status: 'SOLVED', time_limit_s: 10, wall_ms: 10_012,
@@ -146,7 +148,10 @@ describe('Optimize', () => {
     const result = await screen.findByRole('region', { name: 'Optimization result' })
 
     expect(calls.created).toEqual([
-      { name: 'Route plan', warehouse_id: 'w-1', delivery_ids: ['d-a', 'd-b'], vehicle_ids: ['v-1'], allow_drops: false },
+      {
+        name: 'Route plan', warehouse_id: 'w-1', delivery_ids: ['d-a', 'd-b'], vehicle_ids: ['v-1'], allow_drops: false,
+        plan_date: todayIn('Asia/Manila'), objective: 'distance',
+      },
     ])
     expect(calls.optimizeKeys).toHaveLength(1)
     expect(calls.optimizeKeys[0]).toMatch(/^[0-9a-f-]{36}$/)
@@ -261,6 +266,57 @@ describe('Optimize', () => {
     await user.click(within(result).getByRole('button', { name: 'Before' }))
 
     expect(within(result).getByText(/Before: straight lines between stops in your pick order/)).toBeInTheDocument()
+  })
+
+  it('optimizes for the chosen objective', async () => {
+    const { user, calls } = setup()
+    const list = await screen.findByRole('group', { name: 'Deliveries to route' })
+    await user.click(within(list).getByRole('checkbox', { name: /MS-A/ }))
+    await user.click(screen.getByRole('checkbox', { name: 'Van 1' }))
+    await user.selectOptions(screen.getByLabelText('Optimize for'), 'time')
+    await user.click(screen.getByRole('button', { name: 'Optimize' }))
+
+    await waitFor(() => expect(calls.created).toHaveLength(1))
+    expect(calls.created[0]).toMatchObject({ objective: 'time', plan_date: todayIn('Asia/Manila') })
+  })
+
+  it('marks a result stale when the objective changes', async () => {
+    const { user } = setup()
+    await pickAndOptimize(user)
+    await screen.findByRole('region', { name: 'Optimization result' })
+
+    await user.selectOptions(screen.getByLabelText('Optimize for'), 'vehicles')
+
+    expect(screen.getByText('Selections changed since this result. Optimize again to update it.')).toBeInTheDocument()
+  })
+
+  it('shows planned times with an honest footnote', async () => {
+    const timed = results()
+    timed.optimized.routes = timed.optimized.routes.map((r) => ({
+      ...r,
+      planned_start: '2026-12-02T00:00:00Z',
+      planned_end: '2026-12-02T03:42:00Z',
+      stops: r.stops.map((st) => ({ ...st, planned_arrival: '2026-12-02T01:12:00Z' })),
+    }))
+    timed.unassigned = [{ delivery_id: 'd-b', reference: 'MS-B', reason_code: 'WINDOW_UNREACHABLE', detail: null }]
+    const { user } = setup({ result: timed })
+    await pickAndOptimize(user)
+
+    const result = await screen.findByRole('region', { name: 'Optimization result' })
+    const vehicle = within(result).getByRole('article', { name: 'Van 1' })
+    expect(within(vehicle).getByText('08:00 – 11:42 planned')).toBeInTheDocument()
+    expect(within(vehicle).getByText(/1\. MS-A · 09:12/)).toBeInTheDocument()
+    expect(within(result).getByText('Times are planned from road travel times — no live traffic.')).toBeInTheDocument()
+    expect(within(result).getByText('Can’t reach it within its delivery window.')).toBeInTheDocument()
+  })
+
+  it('hides planned times when a result has none', async () => {
+    const { user } = setup()
+    await pickAndOptimize(user)
+
+    const result = await screen.findByRole('region', { name: 'Optimization result' })
+    expect(within(result).queryByText(/planned$/)).not.toBeInTheDocument()
+    expect(within(result).queryByText(/no live traffic/)).not.toBeInTheDocument()
   })
 
   it('labels straight-line result geometry as an estimate', async () => {

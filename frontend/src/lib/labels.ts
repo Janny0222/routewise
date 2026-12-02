@@ -96,6 +96,17 @@ export const unassignedReasonLabels: Record<string, string> = {
   DROPPED_BY_SOLVER: 'Left out to make the other routes possible.',
   DOES_NOT_FIT: 'Didn’t fit in your pick order.',
   NO_LONGER_PLANNABLE: 'Changed or cancelled after you pressed Optimize.',
+  WINDOW_NOT_ON_PLAN_DATE: 'Its delivery window is on another day.',
+  WINDOW_UNREACHABLE: 'Can’t reach it within its delivery window.',
+  DROPPED_TIME_WINDOW: 'Its delivery window couldn’t fit with the others.',
+}
+
+export const objectiveLabels: Record<string, string> = {
+  distance: 'Shortest distance',
+  time: 'Fastest time',
+  vehicles: 'Fewest vehicles',
+  balance: 'Balanced workload',
+  cost: 'Lowest cost',
 }
 
 /** Honest progress: the stage the worker is in, never a made-up percentage. */
@@ -144,6 +155,11 @@ export function formatPlanDate(isoDate: string): string {
   return new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(
     new Date(Date.UTC(y, m - 1, d)),
   )
+}
+
+/** A clock time in the workspace's zone ("09:12"): planned times and tap times. */
+export function formatClock(iso: string, timeZone: string): string {
+  return formatTapTime(iso, timeZone)
 }
 
 /** When a stop was tapped, as a clock time in the workspace's zone ("10:42"). */

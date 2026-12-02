@@ -34,7 +34,7 @@ function plan(extra: Partial<RoutePlan> = {}): RoutePlan {
   return {
     id: 'p-1', name: 'Route plan', warehouse_id: 'w-1', allow_drops: false, status: 'ready',
     delivery_ids: ['d-a'], vehicle_ids: ['v-1'], active_job: null, last_job: doneJob,
-    plan_date: null, published_at: null,
+    plan_date: todayIn('Asia/Manila'), published_at: null, objective: 'distance',
     created_at: '2026-12-02T00:00:00Z', updated_at: '2026-12-02T00:00:00Z', ...extra,
   }
 }
@@ -47,8 +47,8 @@ function results({ status, driver, stop }: RouteState): PlanResults {
     service_s: 300, load_kg: 10, fuel_l: 0.8, cost_centavos: 30_000,
     geometry: { type: 'LineString', coordinates: [[121.08, 14.58], [121.05, 14.6], [121.08, 14.58]] },
     geometry_source: 'road' as const, driver_id: driver ? 'd-1' : null, driver_name: driver, status,
-    started_at: null, completed_at: null,
-    stops: [{ stop_id: 's-1', delivery_id: 'd-a', reference: 'MS-A', seq: 0, leg_distance_m: 4000, leg_duration_s: 600, load_after_kg: 10, lat: 14.6, lng: 121.05, status: stop, failure_reason: null, note: null, completed_at: null }],
+    started_at: null, completed_at: null, planned_start: null, planned_end: null,
+    stops: [{ stop_id: 's-1', delivery_id: 'd-a', reference: 'MS-A', seq: 0, leg_distance_m: 4000, leg_duration_s: 600, load_after_kg: 10, lat: 14.6, lng: 121.05, planned_arrival: null, window_start: null, window_end: null, status: stop, failure_reason: null, note: null, completed_at: null }],
   }
   const set = { distance_m: 8000, duration_s: 1500, cost_centavos: 30_000, served: 1, routes: [route] }
   return {
@@ -105,14 +105,15 @@ describe('Publish', () => {
     const { user, calls } = setup(plan(), { status: 'not_started', driver: null, stop: 'pending' })
 
     const section = await screen.findByRole('region', { name: 'Publish to drivers' })
-    expect(within(section).getByLabelText('Date')).toHaveValue(todayIn('Asia/Manila'))
+    // The date belongs to the plan (chosen before optimizing); publish shows it.
+    expect(within(section).getByText(/^For /)).toBeInTheDocument()
     const pick = within(section).getByLabelText('Driver for Van 1')
     expect(pick).toHaveValue('d-1')
     await user.selectOptions(pick, 'd-2')
     await user.click(within(section).getByRole('button', { name: 'Publish' }))
 
     await waitFor(() =>
-      expect(calls.publish).toEqual([{ plan_date: todayIn('Asia/Manila'), assignments: [{ vehicle_id: 'v-1', driver_id: 'd-2' }] }]),
+      expect(calls.publish).toEqual([{ assignments: [{ vehicle_id: 'v-1', driver_id: 'd-2' }] }]),
     )
   })
 

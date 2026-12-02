@@ -19,13 +19,13 @@ const base = `/workspaces/${ws.id}`
 function route(extra: Partial<DriverRoute> = {}): DriverRoute {
   return {
     route_id: 'r-1', plan_id: 'p-1', plan_name: 'Tuesday north', plan_date: '2026-12-02', vehicle_name: 'Van 1',
-    driver_name: 'Ramon Cruz', status: 'not_started', started_at: null, completed_at: null,
+    driver_name: 'Ramon Cruz', status: 'not_started', started_at: null, completed_at: null, planned_start: null, planned_end: null,
     distance_m: 12_300, drive_s: 1800, service_s: 600,
     geometry: { type: 'LineString', coordinates: [[121.08, 14.58], [121.05, 14.6], [121.08, 14.58]] },
     geometry_source: 'road', depot: { name: 'Hub', lat: 14.58, lng: 121.08 },
     stops: [
-      { stop_id: 's-1', seq: 0, delivery_id: 'd-a', reference: 'MS-A', customer_name: 'Ana Reyes', address: '12 Shaw Blvd', contact_phone: '0917 000 1111', weight_kg: 8, lat: 14.6, lng: 121.05, status: 'pending', failure_reason: null, note: null, completed_at: null },
-      { stop_id: 's-2', seq: 1, delivery_id: 'd-b', reference: 'MS-B', customer_name: 'Ben Cruz', address: '3 Ortigas Ave', contact_phone: null, weight_kg: 4, lat: 14.59, lng: 121.06, status: 'pending', failure_reason: null, note: null, completed_at: null },
+      { stop_id: 's-1', seq: 0, delivery_id: 'd-a', reference: 'MS-A', customer_name: 'Ana Reyes', address: '12 Shaw Blvd', contact_phone: '0917 000 1111', weight_kg: 8, lat: 14.6, lng: 121.05, status: 'pending', failure_reason: null, note: null, completed_at: null, planned_arrival: '2026-12-02T01:12:00Z', window_start: '2026-12-02T01:00:00Z', window_end: '2026-12-02T03:00:00Z' },
+      { stop_id: 's-2', seq: 1, delivery_id: 'd-b', reference: 'MS-B', customer_name: 'Ben Cruz', address: '3 Ortigas Ave', contact_phone: null, weight_kg: 4, lat: 14.59, lng: 121.06, status: 'pending', failure_reason: null, note: null, completed_at: null, planned_arrival: null, window_start: null, window_end: null },
     ],
     ...extra,
   }
@@ -112,6 +112,16 @@ describe('Driver view', () => {
     const second = within(card).getByRole('article', { name: /2\. Ben Cruz/ })
     expect(within(second).queryByRole('link', { name: 'Call' })).not.toBeInTheDocument()
     expect(within(first).getByRole('button', { name: 'Delivered' })).toHaveClass('min-h-11')
+  })
+
+  it('shows each stop’s planned arrival and its delivery window', async () => {
+    setup()
+
+    const first = await screen.findByRole('article', { name: /1\. Ana Reyes/ })
+    expect(within(first).getByText('Planned 09:12')).toBeInTheDocument()
+    expect(within(first).getByText('Window 09:00–11:00')).toBeInTheDocument()
+    const second = screen.getByRole('article', { name: /2\. Ben Cruz/ })
+    expect(within(second).queryByText(/^Window/)).not.toBeInTheDocument()
   })
 
   it('marks a stop delivered and shows the tap time', async () => {

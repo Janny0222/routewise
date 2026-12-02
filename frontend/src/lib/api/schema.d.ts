@@ -1216,6 +1216,10 @@ export interface components {
             plan_id: string;
             /** Plan Name */
             plan_name: string;
+            /** Planned End */
+            planned_end: string | null;
+            /** Planned Start */
+            planned_start: string | null;
             /**
              * Route Id
              * Format: uuid
@@ -1258,6 +1262,8 @@ export interface components {
             lng: number;
             /** Note */
             note: string | null;
+            /** Planned Arrival */
+            planned_arrival: string | null;
             /** Reference */
             reference: string;
             /** Seq */
@@ -1270,6 +1276,10 @@ export interface components {
             stop_id: string;
             /** Weight Kg */
             weight_kg: number;
+            /** Window End */
+            window_end: string | null;
+            /** Window Start */
+            window_start: string | null;
         };
         /** DriverUpdate */
         DriverUpdate: {
@@ -1511,6 +1521,12 @@ export interface components {
             /** Workspace Name */
             workspace_name: string;
         };
+        /**
+         * Objective
+         * @description What "best" means for an optimization run (Phase 7b).
+         * @enum {string}
+         */
+        Objective: "distance" | "time" | "vehicles" | "balance" | "cost";
         /** Page[DeliveryOut] */
         Page_DeliveryOut_: {
             /** Items */
@@ -1547,6 +1563,10 @@ export interface components {
              * @default Route plan
              */
             name?: string;
+            /** @default distance */
+            objective?: components["schemas"]["Objective"];
+            /** Plan Date */
+            plan_date?: string | null;
             /** Vehicle Ids */
             vehicle_ids: string[];
             /**
@@ -1575,6 +1595,7 @@ export interface components {
             last_job: components["schemas"]["JobOut"] | null;
             /** Name */
             name: string;
+            objective: components["schemas"]["Objective"];
             /** Plan Date */
             plan_date: string | null;
             /** Published At */
@@ -1601,6 +1622,9 @@ export interface components {
             delivery_ids?: string[] | null;
             /** Name */
             name?: string | null;
+            objective?: components["schemas"]["Objective"] | null;
+            /** Plan Date */
+            plan_date?: string | null;
             /** Vehicle Ids */
             vehicle_ids?: string[] | null;
             /** Warehouse Id */
@@ -1647,11 +1671,8 @@ export interface components {
         PublishIn: {
             /** Assignments */
             assignments: components["schemas"]["Assignment"][];
-            /**
-             * Plan Date
-             * Format: date
-             */
-            plan_date: string;
+            /** Plan Date */
+            plan_date?: string | null;
         };
         /** RegisterIn */
         RegisterIn: {
@@ -1732,6 +1753,10 @@ export interface components {
             geometry_source: components["schemas"]["GeometrySource"];
             /** Load Kg */
             load_kg: number;
+            /** Planned End */
+            planned_end: string | null;
+            /** Planned Start */
+            planned_start: string | null;
             /**
              * Route Id
              * Format: uuid
@@ -1824,6 +1849,8 @@ export interface components {
             load_after_kg: number;
             /** Note */
             note: string | null;
+            /** Planned Arrival */
+            planned_arrival: string | null;
             /** Reference */
             reference: string;
             /** Seq */
@@ -1834,6 +1861,10 @@ export interface components {
              * Format: uuid
              */
             stop_id: string;
+            /** Window End */
+            window_end: string | null;
+            /** Window Start */
+            window_start: string | null;
         };
         /**
          * StopStatus

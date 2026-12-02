@@ -2,7 +2,7 @@ import { Check, MapPin, Navigation, Phone, X } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { DriverStop, FailureReason } from '@/lib/api/types'
-import { failureReasonLabels, formatNumber, formatTapTime } from '@/lib/labels'
+import { failureReasonLabels, formatClock, formatNumber, formatTapTime } from '@/lib/labels'
 import { cn } from '@/lib/utils'
 import { navigateUrl } from './api'
 import { FailSheet } from './FailSheet'
@@ -55,6 +55,16 @@ export function StopCard({
           <p className="text-muted-foreground mt-0.5 font-mono text-xs">
             {stop.reference} · {formatNumber(stop.weight_kg)} kg
           </p>
+          {(stop.planned_arrival || stop.window_start || stop.window_end) && (
+            <p className="tabular mt-0.5 flex flex-wrap gap-x-2 text-xs">
+              {stop.planned_arrival && <span>{`Planned ${formatClock(stop.planned_arrival, timeZone)}`}</span>}
+              {(stop.window_start || stop.window_end) && (
+                <span className="text-muted-foreground">
+                  {`Window ${stop.window_start ? formatClock(stop.window_start, timeZone) : 'any time'}–${stop.window_end ? formatClock(stop.window_end, timeZone) : 'end of day'}`}
+                </span>
+              )}
+            </p>
+          )}
         </div>
       </div>
 

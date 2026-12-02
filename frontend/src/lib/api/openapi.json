@@ -1048,6 +1048,30 @@
             "title": "Plan Name",
             "type": "string"
           },
+          "planned_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned End"
+          },
+          "planned_start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Start"
+          },
           "route_id": {
             "format": "uuid",
             "title": "Route Id",
@@ -1094,6 +1118,8 @@
           "status",
           "started_at",
           "completed_at",
+          "planned_start",
+          "planned_end",
           "distance_m",
           "drive_s",
           "service_s",
@@ -1180,6 +1206,18 @@
             ],
             "title": "Note"
           },
+          "planned_arrival": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Arrival"
+          },
           "reference": {
             "title": "Reference",
             "type": "string"
@@ -1199,6 +1237,30 @@
           "weight_kg": {
             "title": "Weight Kg",
             "type": "number"
+          },
+          "window_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window End"
+          },
+          "window_start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Start"
           }
         },
         "required": [
@@ -1215,7 +1277,10 @@
           "status",
           "failure_reason",
           "note",
-          "completed_at"
+          "completed_at",
+          "planned_arrival",
+          "window_start",
+          "window_end"
         ],
         "title": "DriverStopOut",
         "type": "object"
@@ -1843,6 +1908,18 @@
         "title": "MembershipOut",
         "type": "object"
       },
+      "Objective": {
+        "description": "What \"best\" means for an optimization run (Phase 7b).",
+        "enum": [
+          "distance",
+          "time",
+          "vehicles",
+          "balance",
+          "cost"
+        ],
+        "title": "Objective",
+        "type": "string"
+      },
       "Page_DeliveryOut_": {
         "properties": {
           "items": {
@@ -1929,6 +2006,22 @@
             "title": "Name",
             "type": "string"
           },
+          "objective": {
+            "$ref": "#/components/schemas/Objective",
+            "default": "distance"
+          },
+          "plan_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Date"
+          },
           "vehicle_ids": {
             "items": {
               "format": "uuid",
@@ -2001,6 +2094,9 @@
             "title": "Name",
             "type": "string"
           },
+          "objective": {
+            "$ref": "#/components/schemas/Objective"
+          },
           "plan_date": {
             "anyOf": [
               {
@@ -2052,6 +2148,7 @@
           "name",
           "warehouse_id",
           "allow_drops",
+          "objective",
           "status",
           "delivery_ids",
           "vehicle_ids",
@@ -2107,6 +2204,28 @@
               }
             ],
             "title": "Name"
+          },
+          "objective": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Objective"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Date"
           },
           "vehicle_ids": {
             "anyOf": [
@@ -2240,13 +2359,19 @@
             "type": "array"
           },
           "plan_date": {
-            "format": "date",
-            "title": "Plan Date",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Date"
           }
         },
         "required": [
-          "plan_date",
           "assignments"
         ],
         "title": "PublishIn",
@@ -2493,6 +2618,30 @@
             "title": "Load Kg",
             "type": "number"
           },
+          "planned_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned End"
+          },
+          "planned_start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Start"
+          },
           "route_id": {
             "format": "uuid",
             "title": "Route Id",
@@ -2552,6 +2701,8 @@
           "status",
           "started_at",
           "completed_at",
+          "planned_start",
+          "planned_end",
           "stops"
         ],
         "title": "RouteOut",
@@ -2782,6 +2933,18 @@
             ],
             "title": "Note"
           },
+          "planned_arrival": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Arrival"
+          },
           "reference": {
             "title": "Reference",
             "type": "string"
@@ -2797,6 +2960,30 @@
             "format": "uuid",
             "title": "Stop Id",
             "type": "string"
+          },
+          "window_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window End"
+          },
+          "window_start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Start"
           }
         },
         "required": [
@@ -2807,6 +2994,9 @@
           "leg_distance_m",
           "leg_duration_s",
           "load_after_kg",
+          "planned_arrival",
+          "window_start",
+          "window_end",
           "lat",
           "lng",
           "status",
