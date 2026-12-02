@@ -172,7 +172,7 @@ describe('ReportsPage', () => {
     const section = await screen.findByRole('region', { name: 'Optimization' })
     expect(within(section).getByText('Optimization runs started in this period.')).toBeInTheDocument()
     expect(
-      await within(section).findByText('Saved 12.5 km and ₱450.00 vs. the simple baseline across 3 comparable runs.'),
+      await within(section).findByText('Planned routes vs. the simple baseline across 3 comparable runs: 12.5 km shorter · ₱450.00 cheaper.'),
     ).toBeInTheDocument()
     expect(within(section).getByText('2.4 s')).toBeInTheDocument()
     expect(within(section).getByRole('table', { name: 'Unassigned reasons' })).toHaveTextContent(
@@ -184,7 +184,7 @@ describe('ReportsPage', () => {
     open()
     const worse = await screen.findByRole('region', { name: 'Optimization' })
     expect(
-      await within(worse).findByText('1.5 km and ₱20.00 more than the simple baseline across 1 comparable run.'),
+      await within(worse).findByText('Planned routes vs. the simple baseline across 1 comparable run: 1.5 km longer · ₱20.00 more expensive.'),
     ).toBeInTheDocument()
     expect(within(worse).getByText('2 runs not comparable (different stops served).')).toBeInTheDocument()
   })
@@ -217,13 +217,24 @@ describe('ReportsPage', () => {
 })
 
 describe('savings copy', () => {
+  it('words each figure by its own sign (shorter but more expensive)', async () => {
+    serve({ deliveries, fleet, optimization: optimization({ distance_m: 5000, cost_centavos: -20_000, compared_runs: 1 }) })
+    open()
+
+    const section = await screen.findByRole('region', { name: 'Optimization' })
+    expect(
+      await within(section).findByText('Planned routes vs. the simple baseline across 1 comparable run: 5.0 km shorter · ₱200.00 more expensive.'),
+    ).toBeInTheDocument()
+    expect(within(section).queryByText(/Saved/)).not.toBeInTheDocument()
+  })
+
   it('says "same as the baseline" instead of "saved 0 m"', async () => {
     serve({ deliveries, fleet, optimization: optimization({ distance_m: 0, duration_s: 0, cost_centavos: 0, compared_runs: 1 }) })
     open()
 
     const section = await screen.findByRole('region', { name: 'Optimization' })
     expect(
-      await within(section).findByText('Same distance and cost as the simple baseline across 1 comparable run.'),
+      await within(section).findByText('Planned routes vs. the simple baseline across 1 comparable run: same distance · same cost.'),
     ).toBeInTheDocument()
   })
 })

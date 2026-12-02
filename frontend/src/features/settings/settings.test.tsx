@@ -279,6 +279,8 @@ describe('Usage tab', () => {
       within(meters).getByText('Today’s limit is used up — new requests fall back or wait until midnight UTC.'),
     ).toBeInTheDocument()
     expect(within(meters).getByText('3 of 200 today')).toBeInTheDocument()
+    expect(within(meters).getAllByText('All workspaces: 8% of the shared daily budget')).toHaveLength(1)
+    expect(within(meters).queryByText(/of 1000/)).not.toBeInTheDocument()
     const table = screen.getByRole('table', { name: 'Daily provider calls' })
     expect(within(table).getByText('Road distances (matrix)')).toBeInTheDocument()
     expect(within(table).getByText('80')).toBeInTheDocument()

@@ -58,7 +58,8 @@ function Meter({ row }: { row: UsageToday }) {
         />
       </div>
       <p className="text-muted-foreground text-xs">
-        {providerLabels[row.provider] ?? row.provider} · all workspaces: {row.global_used} of {row.global_budget}
+        {providerLabels[row.provider] ?? row.provider} ·{' '}
+        <span>All workspaces: {Math.round(globalShare * 100)}% of the shared daily budget</span>
       </p>
       {message && (
         <p className={cn('text-sm font-medium', row.status === 'exhausted' ? 'text-destructive' : 'text-amber-700 dark:text-amber-400')}>

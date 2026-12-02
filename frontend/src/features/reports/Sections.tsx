@@ -129,11 +129,12 @@ export function FleetSection({ workspaceId, range, currency }: Props) {
 
 function savingsSentence(s: { compared_runs: number; distance_m: number; cost_centavos: number }, currency: string) {
   const runs = `${s.compared_runs} comparable run${s.compared_runs === 1 ? '' : 's'}`
+  // Each figure is worded by its own sign: a run can be shorter yet cost more.
   const km = formatDistance(Math.abs(s.distance_m))
+  const distance = s.distance_m === 0 ? 'same distance' : `${km} ${s.distance_m > 0 ? 'shorter' : 'longer'}`
   const money = formatMoney(Math.abs(s.cost_centavos), currency)
-  if (s.distance_m === 0 && s.cost_centavos === 0) return `Same distance and cost as the simple baseline across ${runs}.`
-  if (s.distance_m >= 0) return `Saved ${km} and ${money} vs. the simple baseline across ${runs}.`
-  return `${km} and ${money} more than the simple baseline across ${runs}.`
+  const cost = s.cost_centavos === 0 ? 'same cost' : `${money} ${s.cost_centavos > 0 ? 'cheaper' : 'more expensive'}`
+  return `Planned routes vs. the simple baseline across ${runs}: ${distance} · ${cost}.`
 }
 
 export function OptimizationSection({ workspaceId, range, currency }: Props) {
