@@ -2,7 +2,7 @@
 
 **Smarter routes. Better deliveries.** A fleet and route-optimization SaaS built with FastAPI, PostgreSQL, Google OR-Tools, React and MapLibre.
 
-> Status: **Phase 7b — Time windows & objectives.** Plans are optimized with Google OR-Tools around delivery time windows, depot hours, working hours and route-length limits, for the objective you choose; they're published to drivers and run from a phone with planned arrival times. Reports, usage and notifications arrive in Phase 7c.
+> Status: **Phase 7c — Reports, usage & notifications.** Plans are optimized with Google OR-Tools around delivery time windows, depot hours, working hours and route-length limits, for the objective you choose; they're published to drivers and run from a phone with planned arrival times. Reports show recorded outcomes and planned fleet use, Settings → Usage tracks the free provider quotas, and an in-app bell tells drivers and dispatchers what changed.
 
 ## What works today
 
@@ -16,7 +16,8 @@
 - Activity log for workspace and membership changes
 - One error envelope everywhere: `{"error": {"code", "message", "details", "request_id"}}`
 - Route optimization: saved route plans, background jobs with live progress and Cancel, per-vehicle road routes, an Unassigned list with reasons, Before ⇄ After comparison and estimated costs
-- 278 backend tests and 135 frontend unit/component tests, plus Playwright end-to-end runs against the real stack
+- Reports (deliveries, fleet, optimization), provider usage against daily budgets, and in-app notifications
+- 309 backend tests and 154 frontend unit/component tests, plus 11 Playwright end-to-end runs against the real stack
 
 ## Run it locally
 
@@ -119,6 +120,27 @@ Limits (configurable): 30 deliveries and 5 vehicles per plan, solver time limit 
 4. **Watch.** The planner shows each route's driver and progress; dispatchers can open any route and record a stop for a driver, or reassign a route that hasn't finished. A failed delivery can be returned to *pending* to plan it again.
 
 Every status change is validated on the server (`assigned → in_transit → delivered | failed`) and written to the delivery's history with who made it. Drivers get `404` for any route that isn't theirs and can't list deliveries.
+
+## Reports & usage
+
+- **Reports** (all roles except drivers) cover a date range of up to 92 days, by plan date in the workspace's time zone. Only published plans count as operations.
+  - *Deliveries* — delivered, failed and not-yet-recorded stops, completion rate, failure reasons and a stops-per-day chart, **as recorded by drivers**. "On time" compares the driver's tap with the delivery window; there is no GPS.
+  - *Fleet* — routes, stops, distance, time, average load and estimated cost per vehicle, all **planned** from published routes, never presented as measured driving.
+  - *Optimization* — runs started in the period, failures and why, average solve time, unassigned reasons, objectives used, and savings against the simple pick-order baseline. Savings count only runs where both served the same stops; negative results are shown as they are.
+- **Usage** (Settings → Usage; owner, admin, dispatcher) shows today's provider calls against the per-workspace and app-wide daily budgets (a warning from 80%, "used up" at 100%) and the last 7 days of requests, cache hits, errors and rate-limits. Days are UTC because the counters and provider quotas reset at midnight UTC.
+
+## Notifications
+
+An in-app bell in the top bar (every role, phone included) shows the unread count and the latest 50 notifications; it refreshes every 60 seconds while the tab is visible. Opening one marks it read and goes to the route or plan.
+
+| Event | Who is told |
+|---|---|
+| Plan published, route reassigned to you | the driver (linked account) |
+| Route taken away (reassigned or unpublished) | the driver |
+| Optimization finished or failed | whoever pressed Optimize |
+| A delivery failed, a route completed | whoever published the plan |
+
+Notifications are written in the same transaction as the event, so a refused action never leaves one behind; you're never told about a dispatch action you took yourself, and cancelled runs send nothing. Email notifications are not part of this phase — they need an email-provider account.
 
 ## Optimization benchmark
 

@@ -46,7 +46,7 @@ export function TopNav({ workspace }: { workspace: Workspace }) {
         <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
           <Button
             variant="outline"
-            className="text-muted-foreground hidden h-9 w-52 justify-start gap-2 px-3 font-normal lg:flex"
+            className="text-muted-foreground hidden h-9 w-52 justify-start gap-2 px-3 font-normal xl:flex"
             onClick={() => openCommand(true)}
           >
             <Search aria-hidden="true" className="size-4" />
@@ -58,7 +58,7 @@ export function TopNav({ workspace }: { workspace: Workspace }) {
           <Button
             variant="ghost"
             size="icon"
-            className="lg:hidden"
+            className="xl:hidden"
             aria-label="Search or jump to"
             onClick={() => openCommand(true)}
           >

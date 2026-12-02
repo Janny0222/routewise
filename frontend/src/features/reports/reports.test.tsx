@@ -215,3 +215,15 @@ describe('ReportsPage', () => {
     expect(seen).not.toContain(`deliveries ${shift(today, -92)}..${today}`)
   })
 })
+
+describe('savings copy', () => {
+  it('says "same as the baseline" instead of "saved 0 m"', async () => {
+    serve({ deliveries, fleet, optimization: optimization({ distance_m: 0, duration_s: 0, cost_centavos: 0, compared_runs: 1 }) })
+    open()
+
+    const section = await screen.findByRole('region', { name: 'Optimization' })
+    expect(
+      await within(section).findByText('Same distance and cost as the simple baseline across 1 comparable run.'),
+    ).toBeInTheDocument()
+  })
+})

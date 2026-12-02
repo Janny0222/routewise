@@ -31,7 +31,7 @@ export function NotificationBell({ workspaceId }: { workspaceId: string }) {
           {unread > 0 && (
             <span
               aria-hidden="true"
-              className="bg-foreground text-background absolute top-1 right-1 grid h-4 min-w-4 place-items-center rounded-full px-1 font-mono text-[10px] leading-none font-bold"
+              className="bg-foreground text-background ring-card absolute -top-0.5 -right-0.5 grid h-4 min-w-4 ring-2 place-items-center rounded-full px-1 font-mono text-[10px] leading-none font-bold"
             >
               {unread > 9 ? '9+' : unread}
             </span>
