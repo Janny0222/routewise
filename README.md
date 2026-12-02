@@ -2,7 +2,7 @@
 
 **Smarter routes. Better deliveries.** A fleet and route-optimization SaaS built with FastAPI, PostgreSQL, Google OR-Tools, React and MapLibre.
 
-> Status: **Phase 7a — Dispatch & driver view.** Plans are optimized with Google OR-Tools, published to drivers, and run from a phone: each driver sees only their own route and records every stop as delivered or failed, with history. Time windows, other objectives and reports arrive in Phases 7b–7c.
+> Status: **Phase 7b — Time windows & objectives.** Plans are optimized with Google OR-Tools around delivery time windows, depot hours, working hours and route-length limits, for the objective you choose; they're published to drivers and run from a phone with planned arrival times. Reports, usage and notifications arrive in Phase 7c.
 
 ## What works today
 
@@ -16,7 +16,7 @@
 - Activity log for workspace and membership changes
 - One error envelope everywhere: `{"error": {"code", "message", "details", "request_id"}}`
 - Route optimization: saved route plans, background jobs with live progress and Cancel, per-vehicle road routes, an Unassigned list with reasons, Before ⇄ After comparison and estimated costs
-- 249 backend tests and 127 frontend unit/component tests, plus Playwright end-to-end runs against the real stack
+- 278 backend tests and 135 frontend unit/component tests, plus Playwright end-to-end runs against the real stack
 
 ## Run it locally
 
@@ -102,6 +102,14 @@ What you get, and the rules it follows:
 - A server restart mid-job: the lease expires, the job is retried once, then marked failed (`WORKER_LOST`); partial results are never saved.
 
 Limits (configurable): 30 deliveries and 5 vehicles per plan, solver time limit from workspace settings (max 30 s), one job per plan at a time.
+
+## Time windows, working hours & objectives
+
+- **Plan date and objective.** Each plan has a date (default today, in the workspace's time zone) and an objective: *Shortest distance*, *Fastest time*, *Fewest vehicles*, *Balanced workload* or *Lowest cost* (fuel, maintenance and driver time in one currency). Changing either means optimizing again; publishing uses the plan's date.
+- **Hard time windows.** A delivery's window (e.g. 09:00–11:00) is never missed in a saved result; a vehicle that arrives early waits. One-sided windows are open on the other side.
+- **Working day.** A route leaves no earlier than the latest of depot opening, the vehicle's shift start and its default driver's shift start, and is back by the earliest of their ends (08:00–20:00 when unknown). A vehicle's *max route minutes* limits departure-to-return, waiting included. Routes leave as late as they can without extra waiting.
+- **Honest reasons.** A window on another day → "Its delivery window is on another day."; a window no vehicle can reach even directly → "Can't reach it within its delivery window."; windows that can't all fit together fail the run (or, with drops allowed, list "Its delivery window couldn't fit with the others.").
+- **Planned times.** Results and the driver view show planned departure, return and arrival per stop ("Planned 09:12", "Window 09:00–11:00"), from road travel times — no live traffic.
 
 ## Dispatch & driver view
 

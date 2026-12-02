@@ -32,6 +32,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:-local-dev-only-secret-not-for-production-use-0000}
       COOKIE_SECURE: "true"
       CORS_ORIGINS: '["http://localhost:5173"]'
+      # Local dev only: the end-to-end suite signs up a dozen users within a minute.
+      # Deployed environments keep the default (5 per minute per IP).
+      REGISTRATIONS_PER_MIN: "40"
     ports:
       - "8000:8000"
 
