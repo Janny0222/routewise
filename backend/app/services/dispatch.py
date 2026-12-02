@@ -20,6 +20,7 @@ from app.domain import (
     DeliveryStatus,
     DriverStatus,
     FailureReason,
+    NotificationType,
     PlanStatus,
     RouteKind,
     RouteStatus,
@@ -41,6 +42,7 @@ from app.repositories import activity
 from app.schemas.dispatch import DepotOut, DriverRouteOut, DriverStopOut
 from app.services import route_plans
 from app.services.context import WorkspaceContext
+from app.services.notifications import notify
 
 #: Dispatch transitions for a delivery (cancel/edit rules live in services/deliveries).
 ALLOWED: dict[DeliveryStatus, frozenset[DeliveryStatus]] = {
@@ -147,6 +149,30 @@ async def _deliveries(db: AsyncSession, ids: set[UUID]) -> dict[UUID, Delivery]:
     return {d.id: d for d in rows}
 
 
+async def _vehicle_names(db: AsyncSession, ids: set[UUID]) -> dict[UUID, str]:
+    rows = await db.execute(select(Vehicle.id, Vehicle.name).where(Vehicle.id.in_(ids)))
+    return {vid: name for vid, name in rows}
+
+
+async def _driver_users(db: AsyncSession, ids: set[UUID | None]) -> dict[UUID, UUID | None]:
+    """Driver record → linked account (deleted drivers included: they may still be told)."""
+    wanted = {i for i in ids if i is not None}
+    if not wanted:
+        return {}
+    rows = await db.execute(select(Driver.id, Driver.user_id).where(Driver.id.in_(wanted)))
+    return {did: uid for did, uid in rows}
+
+
+def _route_payload(plan: RoutePlan, route: OptimizedRoute, vehicle_name: str) -> dict[str, object]:
+    return {
+        "plan_id": str(plan.id),
+        "plan_name": plan.name,
+        "route_id": str(route.id),
+        "vehicle_name": vehicle_name,
+        "plan_date": plan.plan_date.isoformat() if plan.plan_date else None,
+    }
+
+
 def _today(timezone: str) -> date:
     return datetime.now(ZoneInfo(timezone)).date()
 
@@ -242,6 +268,19 @@ async def publish(
     plan.published_job_id = job.id
     plan.published_at = _now()
     plan.published_by = ctx.user.id
+    names = await _vehicle_names(db, set(by_vehicle))
+    for route in routes:
+        notify(
+            db,
+            ctx.workspace.id,
+            [drivers[chosen[route.vehicle_id]].user_id],
+            NotificationType.ROUTE_ASSIGNED,
+            {
+                **_route_payload(plan, route, names.get(route.vehicle_id, "")),
+                "stops": sum(1 for s in stops if s.route_id == route.id),
+            },
+            actor_id=ctx.user.id,
+        )
     _log(db, ctx, "published", "route_plan", plan.id)
     await db.commit()
     await db.refresh(plan)
@@ -262,7 +301,20 @@ async def unpublish(db: AsyncSession, ctx: WorkspaceContext, plan: RoutePlan) ->
         d = deliveries[s.delivery_id]
         if d.status == DeliveryStatus.ASSIGNED:
             set_delivery_status(db, ctx, d, DeliveryStatus.PENDING, f"Plan {plan.name} unpublished")
+    users = await _driver_users(db, {r.driver_id for r in routes})
+    names = await _vehicle_names(db, {r.vehicle_id for r in routes})
     for route in routes:
+        if route.driver_id is not None:
+            payload = _route_payload(plan, route, names.get(route.vehicle_id, ""))
+            del payload["route_id"]
+            notify(
+                db,
+                ctx.workspace.id,
+                [users.get(route.driver_id)],
+                NotificationType.ROUTE_UNASSIGNED,
+                payload,
+                actor_id=ctx.user.id,
+            )
         route.driver_id = None
     plan.status = PlanStatus.READY
     plan.published_job_id = None
@@ -313,7 +365,30 @@ async def assign(
     others = [r for r in await dispatched_routes(db, plan) if r.id != route.id]
     if any(r.driver_id == driver.id for r in others):
         raise AppError(422, "DRIVER_TWICE", "A driver can take only one route of a plan.")
+    previous = route.driver_id
     route.driver_id = driver.id
+    if previous != driver.id:
+        name = (await _vehicle_names(db, {route.vehicle_id})).get(route.vehicle_id, "")
+        payload = _route_payload(plan, route, name)
+        stops = len(await _route_stops(db, [route.id]))
+        notify(
+            db,
+            ctx.workspace.id,
+            [driver.user_id],
+            NotificationType.ROUTE_ASSIGNED,
+            {**payload, "stops": stops},
+            actor_id=ctx.user.id,
+        )
+        old_user = (await _driver_users(db, {previous})).get(previous) if previous else None
+        unassigned = {k: v for k, v in payload.items() if k != "route_id"}
+        notify(
+            db,
+            ctx.workspace.id,
+            [old_user],
+            NotificationType.ROUTE_UNASSIGNED,
+            unassigned,
+            actor_id=ctx.user.id,
+        )
     _log(db, ctx, "assigned", "route", route.id)
     await db.commit()
     await db.refresh(route)
@@ -507,11 +582,42 @@ async def set_stop_status(
             RouteStop.id != stop.id,
         )
     )
+    if to == StopStatus.FAILED:
+        notify(
+            db,
+            ctx.workspace.id,
+            [plan.published_by],
+            NotificationType.STOP_FAILED,
+            {
+                "plan_id": str(plan.id),
+                "plan_name": plan.name,
+                "route_id": str(route.id),
+                "reference": delivery.reference,
+                "reason": reason.value if reason else None,
+            },
+            actor_id=ctx.user.id,
+        )
     if remaining is None:
         route.status = RouteStatus.COMPLETED
         route.completed_at = _now()
         others = [r for r in await dispatched_routes(db, plan) if r.id != route.id]
         if all(r.status == RouteStatus.COMPLETED for r in others):
             plan.status = PlanStatus.COMPLETED
+        recorded = await _route_stops(db, [route.id])
+        name = (await _vehicle_names(db, {route.vehicle_id})).get(route.vehicle_id, "")
+        payload = _route_payload(plan, route, name)
+        del payload["plan_date"]
+        notify(
+            db,
+            ctx.workspace.id,
+            [plan.published_by],
+            NotificationType.ROUTE_COMPLETED,
+            {
+                **payload,
+                "delivered": sum(1 for s in recorded if s.status == StopStatus.DELIVERED),
+                "failed": sum(1 for s in recorded if s.status == StopStatus.FAILED),
+            },
+            actor_id=ctx.user.id,
+        )
     await db.commit()
     return await route_out(db, route, plan)

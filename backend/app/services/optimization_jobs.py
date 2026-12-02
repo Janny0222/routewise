@@ -19,7 +19,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import structlog
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,6 +33,7 @@ from app.domain import (
     JobStage,
     JobStatus,
     LocationStatus,
+    NotificationType,
     PlanStatus,
     RouteKind,
     VehicleStatus,
@@ -61,6 +62,7 @@ from app.repositories import activity
 from app.services import route_plans
 from app.services.context import WorkspaceContext
 from app.services.dispatch import fingerprint
+from app.services.notifications import notify
 from app.services.routing import RoutingGateway
 from app.services.timing import at, day_bounds, window_seconds
 
@@ -220,6 +222,39 @@ async def _finish(
     job.error_code = code
     job.error_detail = (message or MESSAGES.get(code or "", ""))[:500] or None
     await _settle_plan(db, job.route_plan_id, completed=status == JobStatus.COMPLETED)
+    await _tell_creator(db, job)
+
+
+async def _tell_creator(db: AsyncSession, job: OptimizationJob) -> None:
+    """Completed or failed runs notify whoever pressed Optimize (cancelled ones don't:
+    they did it). Added to the finishing transaction, never committed on its own."""
+    if job.status not in (JobStatus.COMPLETED, JobStatus.FAILED):
+        return
+    plan = await db.get(RoutePlan, job.route_plan_id)
+    payload: dict[str, Any] = {
+        "plan_id": str(job.route_plan_id),
+        "plan_name": plan.name if plan else "",
+    }
+    if job.status == JobStatus.COMPLETED:
+        kind = RouteKind.OPTIMIZED
+        payload["routes"] = await db.scalar(
+            select(func.count())
+            .select_from(OptimizedRoute)
+            .where(OptimizedRoute.job_id == job.id, OptimizedRoute.kind == kind)
+        )
+        payload["unassigned"] = await db.scalar(
+            select(func.count())
+            .select_from(UnassignedDelivery)
+            .where(UnassignedDelivery.job_id == job.id, UnassignedDelivery.kind == kind)
+        )
+        notify(
+            db, job.workspace_id, [job.created_by], NotificationType.OPTIMIZATION_COMPLETED, payload
+        )
+    else:
+        payload["error_code"] = job.error_code
+        notify(
+            db, job.workspace_id, [job.created_by], NotificationType.OPTIMIZATION_FAILED, payload
+        )
 
 
 async def _settle_plan(db: AsyncSession, plan_id: UUID, completed: bool) -> None:

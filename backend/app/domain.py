@@ -139,3 +139,12 @@ class GeometrySource(StrEnum):
 
 #: Deliveries in these states can still be edited or re-planned.
 EDITABLE_DELIVERY_STATUSES = frozenset({DeliveryStatus.PENDING, DeliveryStatus.PLANNED})
+
+
+class NotificationType(StrEnum):
+    ROUTE_ASSIGNED = "route_assigned"
+    ROUTE_UNASSIGNED = "route_unassigned"
+    OPTIMIZATION_COMPLETED = "optimization_completed"
+    OPTIMIZATION_FAILED = "optimization_failed"
+    STOP_FAILED = "stop_failed"
+    ROUTE_COMPLETED = "route_completed"
