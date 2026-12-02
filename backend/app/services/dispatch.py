@@ -19,9 +19,11 @@ from app.domain import (
     DISPATCHED_PLAN_STATUSES,
     DeliveryStatus,
     DriverStatus,
+    FailureReason,
     PlanStatus,
     RouteKind,
     RouteStatus,
+    StopStatus,
 )
 from app.models import (
     Delivery,
@@ -31,8 +33,12 @@ from app.models import (
     OptimizedRoute,
     RoutePlan,
     RouteStop,
+    Vehicle,
+    Warehouse,
 )
+from app.permissions import Role
 from app.repositories import activity
+from app.schemas.dispatch import DepotOut, DriverRouteOut, DriverStopOut
 from app.services import route_plans
 from app.services.context import WorkspaceContext
 
@@ -317,3 +323,170 @@ async def return_to_pending(
     await db.commit()
     await db.refresh(delivery)
     return delivery
+
+
+# --- running a route ------------------------------------------------------------------
+
+
+def _is_driver(ctx: WorkspaceContext) -> bool:
+    return ctx.membership.role == Role.DRIVER
+
+
+async def _own_driver_ids(db: AsyncSession, ctx: WorkspaceContext) -> set[UUID]:
+    rows = await db.scalars(
+        select(Driver.id).where(
+            Driver.workspace_id == ctx.workspace.id,
+            Driver.user_id == ctx.user.id,
+            Driver.deleted_at.is_(None),
+        )
+    )
+    return set(rows)
+
+
+async def route_for(
+    db: AsyncSession, ctx: WorkspaceContext, route_id: UUID, lock: bool = False
+) -> tuple[OptimizedRoute, RoutePlan]:
+    """A dispatched route the caller may act on. Drivers: only their own (else 404)."""
+    route, plan = await _route_and_plan(db, ctx, route_id)
+    if _is_driver(ctx) and route.driver_id not in await _own_driver_ids(db, ctx):
+        raise not_found("Route")
+    if lock:
+        await db.refresh(route, with_for_update=True)
+    return route, plan
+
+
+async def route_out(db: AsyncSession, route: OptimizedRoute, plan: RoutePlan) -> DriverRouteOut:
+    stops = await _route_stops(db, [route.id])
+    deliveries = await _deliveries(db, {s.delivery_id for s in stops})
+    vehicle = await db.get(Vehicle, route.vehicle_id)
+    driver = await db.get(Driver, route.driver_id) if route.driver_id else None
+    depot = await db.get(Warehouse, plan.warehouse_id)
+    return DriverRouteOut(
+        route_id=route.id,
+        plan_id=plan.id,
+        plan_name=plan.name,
+        plan_date=plan.plan_date,
+        vehicle_name=vehicle.name if vehicle else "?",
+        driver_name=driver.name if driver else None,
+        status=route.status,
+        started_at=route.started_at,
+        completed_at=route.completed_at,
+        distance_m=route.distance_m,
+        drive_s=route.drive_s,
+        service_s=route.service_s,
+        geometry=route.geometry,
+        geometry_source=route.geometry_source,
+        depot=DepotOut(
+            name=depot.name if depot else "Depot",
+            lat=depot.lat if depot and depot.lat is not None else 0.0,
+            lng=depot.lng if depot and depot.lng is not None else 0.0,
+        ),
+        stops=[
+            DriverStopOut(
+                stop_id=s.id,
+                seq=s.seq,
+                delivery_id=s.delivery_id,
+                reference=d.reference,
+                customer_name=d.customer_name,
+                address=d.address,
+                contact_phone=d.contact_phone,
+                weight_kg=float(d.weight_kg),
+                lat=d.lat or 0.0,
+                lng=d.lng or 0.0,
+                status=s.status,
+                failure_reason=s.failure_reason,
+                note=s.note,
+                completed_at=s.completed_at,
+            )
+            for s in stops
+            if (d := deliveries.get(s.delivery_id)) is not None
+        ],
+    )
+
+
+async def my_routes(db: AsyncSession, ctx: WorkspaceContext, on: date) -> list[DriverRouteOut]:
+    driver_ids = await _own_driver_ids(db, ctx)
+    if not driver_ids:
+        return []
+    rows = (
+        await db.execute(
+            select(OptimizedRoute, RoutePlan)
+            .join(RoutePlan, RoutePlan.published_job_id == OptimizedRoute.job_id)
+            .where(
+                OptimizedRoute.workspace_id == ctx.workspace.id,
+                OptimizedRoute.kind == RouteKind.OPTIMIZED,
+                OptimizedRoute.driver_id.in_(driver_ids),
+                RoutePlan.status.in_(DISPATCHED_PLAN_STATUSES),
+                RoutePlan.plan_date == on,
+            )
+            .order_by(RoutePlan.published_at, OptimizedRoute.seq)
+        )
+    ).all()
+    return [await route_out(db, route, plan) for route, plan in rows]
+
+
+async def start_route(db: AsyncSession, ctx: WorkspaceContext, route_id: UUID) -> DriverRouteOut:
+    route, plan = await route_for(db, ctx, route_id, lock=True)
+    if route.status != RouteStatus.NOT_STARTED:
+        raise invalid(route.status.value, "This route has already started.")
+    stops = await _route_stops(db, [route.id])
+    deliveries = await _deliveries(db, {s.delivery_id for s in stops})
+    for s in stops:
+        if s.status == StopStatus.PENDING:
+            set_delivery_status(
+                db, ctx, deliveries[s.delivery_id], DeliveryStatus.IN_TRANSIT, "Route started"
+            )
+    route.status = RouteStatus.IN_PROGRESS
+    route.started_at = _now()
+    if plan.status == PlanStatus.PUBLISHED:
+        plan.status = PlanStatus.IN_PROGRESS
+    _log(db, ctx, "started", "route", route.id)
+    await db.commit()
+    return await route_out(db, route, plan)
+
+
+async def set_stop_status(
+    db: AsyncSession,
+    ctx: WorkspaceContext,
+    stop_id: UUID,
+    to: StopStatus,
+    reason: FailureReason | None,
+    note: str | None,
+) -> DriverRouteOut:
+    stop = await db.scalar(
+        select(RouteStop)
+        .where(RouteStop.id == stop_id, RouteStop.workspace_id == ctx.workspace.id)
+        .with_for_update()
+    )
+    if stop is None:
+        raise not_found("Stop")
+    route, plan = await route_for(db, ctx, stop.route_id, lock=True)
+    if route.status != RouteStatus.IN_PROGRESS:
+        raise invalid(route.status.value, "Start the route before recording stops.")
+    if stop.status != StopStatus.PENDING:
+        raise invalid(stop.status.value, "This stop is already recorded.")
+    delivery = (await _deliveries(db, {stop.delivery_id}))[stop.delivery_id]
+    target = DeliveryStatus.DELIVERED if to == StopStatus.DELIVERED else DeliveryStatus.FAILED
+    label = reason.value.replace("_", " ") if reason else None
+    set_delivery_status(db, ctx, delivery, target, f"{label}: {note}" if note else label)
+    stop.status = to
+    stop.failure_reason = reason
+    stop.note = note
+    stop.completed_at = _now()
+    stop.completed_by = ctx.user.id
+
+    remaining = await db.scalar(
+        select(RouteStop.id).where(
+            RouteStop.route_id == route.id,
+            RouteStop.status == StopStatus.PENDING,
+            RouteStop.id != stop.id,
+        )
+    )
+    if remaining is None:
+        route.status = RouteStatus.COMPLETED
+        route.completed_at = _now()
+        others = [r for r in await dispatched_routes(db, plan) if r.id != route.id]
+        if all(r.status == RouteStatus.COMPLETED for r in others):
+            plan.status = PlanStatus.COMPLETED
+    await db.commit()
+    return await route_out(db, route, plan)

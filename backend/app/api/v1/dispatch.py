@@ -1,13 +1,16 @@
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, StringConstraints
 
 from app.api.deps import DbDep, require
+from app.domain import StopStatus
 from app.models import Delivery
 from app.permissions import Permission
 from app.schemas.delivery import DeliveryOut
+from app.schemas.dispatch import DriverRouteOut, StopStatusIn
 from app.schemas.route_plans import AssignIn, PlanOut, PublishIn
 from app.services import dispatch, route_plans
 from app.services.context import WorkspaceContext
@@ -48,3 +51,34 @@ async def return_to_pending(
     delivery_id: UUID, data: ReturnIn, ctx: WriteCtx, db: DbDep
 ) -> Delivery:
     return await dispatch.return_to_pending(db, ctx, delivery_id, data.reason)
+
+
+RouteCtx = Annotated[WorkspaceContext, Depends(require(Permission.ROUTES_OWN))]
+
+
+@router.get("/me/routes", response_model=list[DriverRouteOut])
+async def my_routes(
+    on: Annotated[date, Query(alias="date")], ctx: RouteCtx, db: DbDep
+) -> list[DriverRouteOut]:
+    """The caller's dispatched routes for a date (the client sends today in the workspace tz)."""
+    return await dispatch.my_routes(db, ctx, on)
+
+
+@router.get("/routes/{route_id}", response_model=DriverRouteOut)
+async def get_route(route_id: UUID, ctx: RouteCtx, db: DbDep) -> DriverRouteOut:
+    route, plan = await dispatch.route_for(db, ctx, route_id)
+    return await dispatch.route_out(db, route, plan)
+
+
+@router.post("/routes/{route_id}/start", response_model=DriverRouteOut)
+async def start_route(route_id: UUID, ctx: RouteCtx, db: DbDep) -> DriverRouteOut:
+    return await dispatch.start_route(db, ctx, route_id)
+
+
+@router.post("/route-stops/{stop_id}/status", response_model=DriverRouteOut)
+async def set_stop_status(
+    stop_id: UUID, data: StopStatusIn, ctx: RouteCtx, db: DbDep
+) -> DriverRouteOut:
+    return await dispatch.set_stop_status(
+        db, ctx, stop_id, StopStatus(data.status), data.reason, data.note
+    )
