@@ -127,8 +127,8 @@ export function formatMoney(centavos: number, currency = 'PHP'): string {
   return new Intl.NumberFormat('en-PH', { style: 'currency', currency }).format(centavos / 100)
 }
 
-/** A signed change: "−3.0 km", "+1.0 km", or "No change" (true minus sign, never spun). */
+/** A signed change: "−3.0 km", "+1.0 km", or "0 m" (true minus sign, never spun). */
 export function formatDelta(delta: number, format: (abs: number) => string): string {
-  if (delta === 0) return 'No change'
+  if (delta === 0) return format(0)
   return `${delta < 0 ? '−' : '+'}${format(Math.abs(delta))}`
 }

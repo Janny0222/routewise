@@ -42,10 +42,10 @@ export function Comparison({ results, currency }: { results: PlanResults; curren
             const worse = row.lowerIsBetter ? delta > 0 : delta < 0
             return (
               <tr key={row.label} className="border-t">
-                <th scope="row" className="py-1.5 text-left font-medium">{row.label}</th>
-                <td className="py-1.5 text-right">{row.format(row.values.baseline)}</td>
-                <td className="py-1.5 text-right font-semibold">{row.format(row.values.optimized)}</td>
-                <td className="py-1.5 text-right">
+                <th scope="row" className="py-1.5 text-left font-medium leading-tight">{row.label}</th>
+                <td className="py-1.5 pl-2 text-right whitespace-nowrap">{row.format(row.values.baseline)}</td>
+                <td className="py-1.5 pl-2 text-right font-semibold whitespace-nowrap">{row.format(row.values.optimized)}</td>
+                <td className="py-1.5 pl-2 text-right whitespace-nowrap">
                   <span className={cn(better && 'text-success font-semibold', worse && 'text-destructive font-semibold')}>
                     {formatDelta(delta, row.format)}
                   </span>

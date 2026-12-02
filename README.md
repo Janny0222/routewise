@@ -2,7 +2,7 @@
 
 **Smarter routes. Better deliveries.** A fleet and route-optimization SaaS built with FastAPI, PostgreSQL, Google OR-Tools, React and MapLibre.
 
-> Status: **Phase 5 — Map & routing.** Accounts, workspaces, fleet, deliveries and a map-first Route Planner (road-access checks and route previews) work end to end. Automatic route optimization (OR-Tools) arrives in Phase 6.
+> Status: **Phase 6 — Optimization engine.** Accounts, workspaces, fleet, deliveries and a map-first Route Planner work end to end, and **Optimize** turns a plan into capacity-respecting routes per vehicle with Google OR-Tools, compared honestly against your own pick order. Time windows, driver view and reports arrive in Phase 7.
 
 ## What works today
 
@@ -15,7 +15,8 @@
 - Strict tenant isolation: non-members get `404` for anything in another workspace
 - Activity log for workspace and membership changes
 - One error envelope everywhere: `{"error": {"code", "message", "details", "request_id"}}`
-- 180 backend tests and 101 frontend unit/component tests, plus Playwright end-to-end runs against the real stack
+- Route optimization: saved route plans, background jobs with live progress and Cancel, per-vehicle road routes, an Unassigned list with reasons, Before ⇄ After comparison and estimated costs
+- 223 backend tests and 111 frontend unit/component tests, plus Playwright end-to-end runs against the real stack
 
 ## Run it locally
 
@@ -81,6 +82,26 @@ The Route Planner checks that every stop is reachable by road and previews a rou
 Without a key the app uses a **straight-line estimate** (distance × 1.3 at 30 km/h) and says so everywhere: estimate routes are dashed on the map and labeled "Straight-line estimate, not road data".
 
 Road matrices are cached per origin–destination pair for 30 days, so re-checking the same stops costs nothing; daily budgets (app-wide and per workspace) keep usage well inside the free plan. Planner limits: up to 30 stops per check, 50 points per preview.
+
+## Route optimization
+
+Pick a depot, deliveries (the order you pick them is the **baseline**) and vehicles, then press **Optimize**:
+
+1. The plan is saved and a job is queued (`POST /route-plans/{id}/optimize` with an `Idempotency-Key`, so a double click or retry never runs twice).
+2. A separate **worker process** (started by the API; `WORKER_ENABLED=true`) claims it from a Postgres queue with a lease, fetches the road distance matrix, solves with OR-Tools (capacitated vehicle routing, guided local search, the workspace's time limit), re-checks the result with an independent validator, fetches road geometry per route and saves everything in one transaction.
+3. The planner polls the job and shows its real stage (no fake percentage), with Cancel. A reload resumes it (`/planner/:planId`).
+
+What you get, and the rules it follows:
+
+- **"Optimized (best found in N s)"** — never "optimal": the routing solver returns the best routes found within the time limit.
+- Every delivery is on exactly one route or in **Unassigned** with a reason (no road reaches it, heavier than any vehicle, not enough capacity, changed after you pressed Optimize). Leaving deliveries out is opt-in ("Allow leaving deliveries out if they don't fit"); without it an over-full plan fails with a clear suggestion instead of silently dropping anything.
+- No vehicle exceeds its capacity or stop limit — checked by the validator, not only the solver. A result that fails the check is discarded, loudly.
+- **Comparison** uses the same road data: baseline = your pick order filled into vehicles in order. A worse result is shown as worse; if the two sides serve different numbers of deliveries, it says "Not like-for-like".
+- Costs are estimates from the workspace settings (fuel price, maintenance per km, driver per hour) and each vehicle's km/L.
+- Road geometry comes from openrouteservice; if the provider is the straight-line estimator or the directions budget is used up, routes are dashed and labeled as estimates.
+- A server restart mid-job: the lease expires, the job is retried once, then marked failed (`WORKER_LOST`); partial results are never saved.
+
+Limits (configurable): 30 deliveries and 5 vehicles per plan, solver time limit from workspace settings (max 30 s), one job per plan at a time.
 
 ## Optimization benchmark
 
