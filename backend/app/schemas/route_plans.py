@@ -88,6 +88,8 @@ class StopOut(BaseModel):
     leg_distance_m: int
     leg_duration_s: int
     load_after_kg: float
+    lat: float
+    lng: float
     status: StopStatus
     failure_reason: FailureReason | None
     note: str | None

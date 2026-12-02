@@ -1812,10 +1812,14 @@ export interface components {
              */
             delivery_id: string;
             failure_reason: components["schemas"]["FailureReason"] | null;
+            /** Lat */
+            lat: number;
             /** Leg Distance M */
             leg_distance_m: number;
             /** Leg Duration S */
             leg_duration_s: number;
+            /** Lng */
+            lng: number;
             /** Load After Kg */
             load_after_kg: number;
             /** Note */

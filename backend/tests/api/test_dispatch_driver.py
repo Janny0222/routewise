@@ -259,3 +259,6 @@ async def test_results_show_progress(client: AsyncClient, d: dict[str, Any]) -> 
     ana = next(r for r in results["optimized"]["routes"] if r["driver_name"] == "Ana")
     assert ana["status"] == "completed"
     assert ana["stops"][0]["status"] == "delivered"
+    # The planner draws a dispatched plan's stops from here (they leave the plannable list).
+    assert ana["stops"][0]["lat"] == pytest.approx(14.5850, abs=0.2)
+    assert isinstance(ana["stops"][0]["lng"], float)

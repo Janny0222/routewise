@@ -327,9 +327,12 @@ async def get_results(db: AsyncSession, plan: RoutePlan) -> ResultsOut:
     )
     delivery_ids = {s.delivery_id for s in stops} | {u.delivery_id for u in unassigned}
     rows = await db.execute(
-        select(Delivery.id, Delivery.reference).where(Delivery.id.in_(delivery_ids))
+        select(Delivery.id, Delivery.reference, Delivery.lat, Delivery.lng).where(
+            Delivery.id.in_(delivery_ids)
+        )
     )
-    references = {delivery_id: reference for delivery_id, reference in rows}
+    info = {row.id: row for row in rows}
+    references = {k: v.reference for k, v in info.items()}
     drivers = {
         d.id: d.name
         for d in await db.scalars(
@@ -375,6 +378,8 @@ async def get_results(db: AsyncSession, plan: RoutePlan) -> ResultsOut:
                             leg_distance_m=s.leg_distance_m,
                             leg_duration_s=s.leg_duration_s,
                             load_after_kg=s.load_after_g / 1000,
+                            lat=info[s.delivery_id].lat or 0.0,
+                            lng=info[s.delivery_id].lng or 0.0,
                             status=s.status,
                             failure_reason=s.failure_reason,
                             note=s.note,

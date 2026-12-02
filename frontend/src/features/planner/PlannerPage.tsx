@@ -159,7 +159,9 @@ export function PlannerPage() {
     ? [plan.data.warehouse_id, plan.data.delivery_ids.join(','), plan.data.vehicle_ids.join(','), plan.data.allow_drops].join('|')
     : ''
   const localSelection = [depot?.id, selected.join(','), store.vehicleIds.join(','), store.allowDrops].join('|')
-  const resultStale = Boolean(result && plan.data && savedSelection !== localSelection)
+  // A published plan can't change (the server refuses), so its result is never stale —
+  // even though its deliveries have left the "plannable" list the planner shows.
+  const resultStale = Boolean(result && plan.data && !locked && savedSelection !== localSelection)
   const finished = job.data && !running ? job.data : null
   const showingResult = Boolean(result && !running)
   const vehicleIndex = new Map(result?.optimized.routes.map((r, i) => [r.vehicle_id, i]) ?? [])
@@ -184,17 +186,31 @@ export function PlannerPage() {
   const seqOf = new Map(route ? selected.map((id, i) => [id, i + 1]) : [])
   const accessOf = new Map(access?.stops.map((s) => [s.delivery_id, s]) ?? [])
 
-  const stops = items
-    .filter((d) => d.lat !== null && d.lng !== null)
-    .map((d) => ({
-      id: d.id,
-      lng: d.lng as number,
-      lat: d.lat as number,
-      label: d.reference,
-      seq: resultStops.get(d.id)?.seq ?? seqOf.get(d.id) ?? null,
-      selected: selected.includes(d.id),
-      color: resultStops.get(d.id)?.color,
-    }))
+  // A dispatched plan's stops come from its result (they're no longer plannable).
+  const stops =
+    locked && result
+      ? (store.view === 'baseline' ? result.baseline.routes : result.optimized.routes).flatMap((r) =>
+          r.stops.map((s) => ({
+            id: s.delivery_id,
+            lng: s.lng,
+            lat: s.lat,
+            label: s.reference,
+            seq: resultStops.get(s.delivery_id)?.seq ?? null,
+            selected: true,
+            color: resultStops.get(s.delivery_id)?.color,
+          })),
+        )
+      : items
+          .filter((d) => d.lat !== null && d.lng !== null)
+          .map((d) => ({
+            id: d.id,
+            lng: d.lng as number,
+            lat: d.lat as number,
+            label: d.reference,
+            seq: resultStops.get(d.id)?.seq ?? seqOf.get(d.id) ?? null,
+            selected: selected.includes(d.id),
+            color: resultStops.get(d.id)?.color,
+          }))
 
   return (
     <div className="fixed inset-x-0 top-14 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-0">
@@ -401,10 +417,16 @@ export function PlannerPage() {
         </div>
 
         <div className="space-y-3 border-t p-4" inert={!store.panelOpen}>
-          <p className="text-sm font-semibold">
-            {selected.length === 1 ? '1 stop' : `${selected.length} stops`}, {formatNumber(selectedWeight)} kg
-          </p>
-          {store.vehicleIds.length > 0 && (
+          {locked && plan.data ? (
+            <p className="text-sm font-semibold">
+              {plan.data.delivery_ids.length === 1 ? '1 stop in this plan' : `${plan.data.delivery_ids.length} stops in this plan`}
+            </p>
+          ) : (
+            <p className="text-sm font-semibold">
+              {selected.length === 1 ? '1 stop' : `${selected.length} stops`}, {formatNumber(selectedWeight)} kg
+            </p>
+          )}
+          {!locked && store.vehicleIds.length > 0 && (
             <p className={cn('text-xs', capacity < selectedWeight ? 'text-destructive font-medium' : 'text-muted-foreground')}>
               Selected vehicles carry {formatNumber(capacity)} kg
               {capacity < selectedWeight ? ' — not enough for these deliveries.' : '.'}

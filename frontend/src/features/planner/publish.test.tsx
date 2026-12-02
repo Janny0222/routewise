@@ -48,7 +48,7 @@ function results({ status, driver, stop }: RouteState): PlanResults {
     geometry: { type: 'LineString', coordinates: [[121.08, 14.58], [121.05, 14.6], [121.08, 14.58]] },
     geometry_source: 'road' as const, driver_id: driver ? 'd-1' : null, driver_name: driver, status,
     started_at: null, completed_at: null,
-    stops: [{ stop_id: 's-1', delivery_id: 'd-a', reference: 'MS-A', seq: 0, leg_distance_m: 4000, leg_duration_s: 600, load_after_kg: 10, status: stop, failure_reason: null, note: null, completed_at: null }],
+    stops: [{ stop_id: 's-1', delivery_id: 'd-a', reference: 'MS-A', seq: 0, leg_distance_m: 4000, leg_duration_s: 600, load_after_kg: 10, lat: 14.6, lng: 121.05, status: stop, failure_reason: null, note: null, completed_at: null }],
   }
   const set = { distance_m: 8000, duration_s: 1500, cost_centavos: 30_000, served: 1, routes: [route] }
   return {
@@ -134,6 +134,20 @@ describe('Publish', () => {
 
     await user.click(within(progress).getByRole('button', { name: 'Unpublish' }))
     await waitFor(() => expect(calls.unpublish).toBe(1))
+  })
+
+  it('keeps a finished plan’s own stops and never calls it stale', async () => {
+    // Delivered deliveries are no longer "plannable", so the planner list no longer has them.
+    server.use(http.get(apiUrl(`${base}/deliveries`), () => HttpResponse.json({ items: [], page: 1, page_size: 100, total: 0 })))
+    setup(
+      plan({ status: 'completed', plan_date: '2026-12-02', published_at: '2026-12-02T01:00:00Z' }),
+      { status: 'completed', driver: 'Ramon Cruz', stop: 'delivered' },
+    )
+    server.use(http.get(apiUrl(`${base}/deliveries`), () => HttpResponse.json({ items: [], page: 1, page_size: 100, total: 0 })))
+
+    expect(await screen.findByText('Completed')).toBeInTheDocument()
+    expect(screen.getByText('1 stop in this plan')).toBeInTheDocument()
+    expect(screen.queryByText(/Selections changed since this result/)).not.toBeInTheDocument()
   })
 
   it('hides unpublish once a route started and shows stop results', async () => {

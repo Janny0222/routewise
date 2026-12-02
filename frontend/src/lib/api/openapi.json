@@ -2751,6 +2751,10 @@
               }
             ]
           },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
           "leg_distance_m": {
             "title": "Leg Distance M",
             "type": "integer"
@@ -2758,6 +2762,10 @@
           "leg_duration_s": {
             "title": "Leg Duration S",
             "type": "integer"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
           },
           "load_after_kg": {
             "title": "Load After Kg",
@@ -2799,6 +2807,8 @@
           "leg_distance_m",
           "leg_duration_s",
           "load_after_kg",
+          "lat",
+          "lng",
           "status",
           "failure_reason",
           "note",

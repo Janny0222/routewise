@@ -2,7 +2,7 @@
 
 **Smarter routes. Better deliveries.** A fleet and route-optimization SaaS built with FastAPI, PostgreSQL, Google OR-Tools, React and MapLibre.
 
-> Status: **Phase 6 — Optimization engine.** Accounts, workspaces, fleet, deliveries and a map-first Route Planner work end to end, and **Optimize** turns a plan into capacity-respecting routes per vehicle with Google OR-Tools, compared honestly against your own pick order. Time windows, driver view and reports arrive in Phase 7.
+> Status: **Phase 7a — Dispatch & driver view.** Plans are optimized with Google OR-Tools, published to drivers, and run from a phone: each driver sees only their own route and records every stop as delivered or failed, with history. Time windows, other objectives and reports arrive in Phases 7b–7c.
 
 ## What works today
 
@@ -16,7 +16,7 @@
 - Activity log for workspace and membership changes
 - One error envelope everywhere: `{"error": {"code", "message", "details", "request_id"}}`
 - Route optimization: saved route plans, background jobs with live progress and Cancel, per-vehicle road routes, an Unassigned list with reasons, Before ⇄ After comparison and estimated costs
-- 223 backend tests and 111 frontend unit/component tests, plus Playwright end-to-end runs against the real stack
+- 249 backend tests and 127 frontend unit/component tests, plus Playwright end-to-end runs against the real stack
 
 ## Run it locally
 
@@ -102,6 +102,15 @@ What you get, and the rules it follows:
 - A server restart mid-job: the lease expires, the job is retried once, then marked failed (`WORKER_LOST`); partial results are never saved.
 
 Limits (configurable): 30 deliveries and 5 vehicles per plan, solver time limit from workspace settings (max 30 s), one job per plan at a time.
+
+## Dispatch & driver view
+
+1. **Link drivers to accounts.** Invite each driver as a member with the **Driver** role (Settings → Members), then in Fleet → Drivers pick their account under "Linked account".
+2. **Publish.** After optimizing, choose a date (yesterday to 60 days ahead) and a driver for each route, then **Publish**. Deliveries on routes become *assigned*; the plan is frozen (rename only). **Unpublish** is possible until a route starts. Publishing is refused if the plan changed or any delivery changed after optimizing ("Optimize again").
+3. **Drive.** A driver opens the app and lands on **My route** (today, in the workspace's time zone): Start route, then for each stop Navigate (Google Maps), Call, and **Delivered** or **Failed** with a reason (customer not available, address problem, refused, damaged, other + note). Times shown are when the stop was tapped — there is no GPS tracking.
+4. **Watch.** The planner shows each route's driver and progress; dispatchers can open any route and record a stop for a driver, or reassign a route that hasn't finished. A failed delivery can be returned to *pending* to plan it again.
+
+Every status change is validated on the server (`assigned → in_transit → delivered | failed`) and written to the delivery's history with who made it. Drivers get `404` for any route that isn't theirs and can't list deliveries.
 
 ## Optimization benchmark
 
