@@ -207,3 +207,24 @@ def test_baseline_respects_windows() -> None:
     assert [r.stop_ids for r in base.routes] == [["A"]]
     assert base.unassigned == [Unassigned("C", "DOES_NOT_FIT")]
     validate(p, base)
+
+
+# --- final review fixes -------------------------------------------------------------
+
+
+def test_a_vehicle_with_no_working_day_is_just_unused() -> None:
+    night = Vehicle(id="night", capacity_g=100_000, start_s=at(22), end_s=at(6))
+    day = Vehicle(id="day", capacity_g=100_000)
+    p = problem(vehicles=[night, day])
+
+    solution = solve(p)
+
+    assert solution.status == "SOLVED"
+    assert [r.vehicle_id for r in solution.routes] == ["day"]
+    validate(p, solution)
+
+
+def test_cost_objective_with_zero_rates_falls_back_to_distance() -> None:
+    solution = solve(problem(objective="cost"))
+
+    assert sum(r.distance_m for r in solution.routes) == 20_000

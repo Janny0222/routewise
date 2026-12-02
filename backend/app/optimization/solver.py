@@ -11,6 +11,7 @@ Returns the best solution found in the time limit — never claimed optimal.
 
 import time
 from collections.abc import Callable
+from dataclasses import replace
 
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 
@@ -39,8 +40,13 @@ def solve(problem: Problem, should_cancel: Callable[[], bool] = _never) -> Solut
         return int((time.monotonic() - started) * 1000)
 
     reduced, unassigned = preflight(problem)
+    # A vehicle whose working day is empty (e.g. shift outside depot hours) can't
+    # drive; leave it out rather than give the solver an impossible time range.
+    reduced = replace(reduced, vehicles=[v for v in reduced.vehicles if v.start_s < v.end_s])
     if not reduced.stops:
         return Solution("SOLVED", [], unassigned, 0, elapsed_ms())
+    if not reduced.vehicles:
+        return Solution("NO_SOLUTION_FOUND", [], [], None, elapsed_ms())
 
     n = len(reduced.stops) + 1
     vehicles = reduced.vehicles
@@ -63,6 +69,10 @@ def solve(problem: Problem, should_cancel: Callable[[], bool] = _never) -> Solut
     # --- objective: one unit per mode -------------------------------------------------
     pairs = [(a, b) for a in range(n) for b in range(n) if a != b and reduced.arc(a, b)]
     objective = reduced.objective
+    if objective == "cost" and not any(
+        v.centavos_per_m_milli or v.centavos_per_s_milli for v in vehicles
+    ):
+        objective = "distance"  # no rates set: cost can't rank routes, distance can
     if objective == "cost":
         arc_max = max((cost_of(v, a, b) for v in vehicles for a, b in pairs), default=0)
         for v_index, v in enumerate(vehicles):

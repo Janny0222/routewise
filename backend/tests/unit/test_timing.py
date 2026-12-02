@@ -60,3 +60,13 @@ def test_window_crossing_midnight_is_clipped() -> None:
 def test_at_gives_the_instant_in_the_workspace_zone() -> None:
     moment = at(DAY, MANILA, 9 * 3600 + 12 * 60)
     assert moment == datetime(2026, 12, 3, 9, 12, tzinfo=PH)
+
+
+def test_daylight_saving_day_uses_wall_clock_seconds() -> None:
+    # 2026-03-08: clocks in New York jump from 02:00 to 03:00.
+    ny = "America/New_York"
+    spring = date(2026, 3, 8)
+    start = datetime(2026, 3, 8, 14, 0, tzinfo=UTC)  # 10:00 EDT
+    end = datetime(2026, 3, 8, 15, 0, tzinfo=UTC)  # 11:00 EDT
+    assert window_seconds(start, end, spring, ny) == (10 * 3600, 11 * 3600)
+    assert at(spring, ny, 10 * 3600).astimezone(UTC) == start

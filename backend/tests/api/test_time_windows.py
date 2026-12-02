@@ -204,3 +204,25 @@ async def test_driver_route_has_planned_arrival_and_window(
     assert parse(stop["window_end"]) == parse(clock(12))
     others = [st for st in mine[0]["stops"] if st["reference"] != "RP-1"]
     assert all(st["window_start"] is None and st["planned_arrival"] for st in others)
+
+
+async def test_vehicle_without_working_hours_fails_clearly(
+    app: FastAPI, client: AsyncClient, sessions: SessionFactory, s: dict[str, Any]
+) -> None:
+    # Shift 18:00-22:00 never overlaps the depot's 08:00-17:00.
+    await client.patch(
+        url(s, f"/warehouses/{s['depot']}"),
+        json={"opens_at": "08:00:00", "closes_at": "17:00:00"},
+        headers=csrf_headers(client),
+    )
+    await client.patch(
+        url(s, f"/vehicles/{s['vans'][0]}"),
+        json={"shift_start": "18:00:00", "shift_end": "22:00:00"},
+        headers=csrf_headers(client),
+    )
+    plan = await plan_and_run(app, client, sessions, s)
+
+    job = (await client.get(url(s, f"/route-plans/{plan['id']}"))).json()["last_job"]
+    assert job["status"] == "failed"
+    assert job["error_code"] == "VEHICLE_NO_WORKING_HOURS"
+    assert "Van V1" in job["error_message"]

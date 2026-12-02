@@ -489,6 +489,20 @@ async def _process(
         else:
             distance_m, duration_s = [[0]], [[0]]
 
+        solver_vehicles = [solver_vehicle(v) for v in vehicles]
+        if not any(v.start_s < v.end_s for v in solver_vehicles):
+            names = ", ".join(v.name for v in vehicles)
+            await _end(
+                db,
+                job,
+                attempts,
+                JobStatus.FAILED,
+                "VEHICLE_NO_WORKING_HOURS",
+                f"{names}: the shift doesn't overlap the depot's opening hours (or ends before "
+                "it starts). Fix the hours in Fleet and optimize again.",
+            )
+            return
+
         problem = Problem(
             stops=[
                 Stop(
@@ -500,7 +514,7 @@ async def _process(
                 )
                 for d in active
             ],
-            vehicles=[solver_vehicle(v) for v in vehicles],
+            vehicles=solver_vehicles,
             distance_m=distance_m,
             duration_s=duration_s,
             allow_drops=plan.allow_drops,

@@ -28,8 +28,14 @@ def day_bounds(
     return (max(starts) if starts else DAY_START_S, min(ends) if ends else DAY_END_S)
 
 
-def _midnight(on: date, tz: str) -> datetime:
-    return datetime(on.year, on.month, on.day, tzinfo=ZoneInfo(tz))
+def _wall_seconds(moment: datetime, on: date, tz: str) -> int:
+    """Wall-clock seconds from 00:00 of ``on`` to ``moment`` as read on a local clock.
+
+    Wall-clock (not elapsed) time, like shifts and depot hours, so a daylight-saving
+    day can't shift windows against them.
+    """
+    local = moment.astimezone(ZoneInfo(tz)).replace(tzinfo=None)
+    return int((local - datetime(on.year, on.month, on.day)).total_seconds())
 
 
 def window_seconds(
@@ -40,14 +46,14 @@ def window_seconds(
     touch the day at all is ``"OFF_DATE"``; no window is ``None``."""
     if start is None and end is None:
         return None
-    day_start = _midnight(on, tz)
-    lo = 0 if start is None else int((start - day_start).total_seconds())
-    hi = DAY_S if end is None else int((end - day_start).total_seconds())
+    lo = 0 if start is None else _wall_seconds(start, on, tz)
+    hi = DAY_S if end is None else _wall_seconds(end, on, tz)
     if hi < 0 or lo > DAY_S:
         return "OFF_DATE"
     return max(lo, 0), min(hi, DAY_S)
 
 
 def at(on: date, tz: str, seconds: int) -> datetime:
-    """The instant ``seconds`` after midnight of ``on`` in the workspace zone."""
-    return _midnight(on, tz) + timedelta(seconds=seconds)
+    """The instant a local clock reads ``seconds`` after 00:00 on ``on``."""
+    local = datetime(on.year, on.month, on.day) + timedelta(seconds=seconds)
+    return local.replace(tzinfo=ZoneInfo(tz))
