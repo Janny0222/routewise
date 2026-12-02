@@ -164,10 +164,32 @@ async def submit(
 
 
 async def cancel(db: AsyncSession, job: OptimizationJob) -> OptimizationJob:
-    if job.status == JobStatus.QUEUED:
-        await _finish(db, job, JobStatus.CANCELLED)
-    elif job.status == JobStatus.PROCESSING:
-        job.cancel_requested = True
+    """Cancel a queued job outright; ask a running one to stop.
+
+    Decided by conditional updates on the row itself, not on a copy read earlier: a
+    worker may claim the job between the read and this call.
+    """
+    cancelled = await db.scalar(
+        update(OptimizationJob)
+        .where(OptimizationJob.id == job.id, OptimizationJob.status == JobStatus.QUEUED)
+        .values(
+            status=JobStatus.CANCELLED,
+            stage=None,
+            lease_expires_at=None,
+            finished_at=_now(),
+            error_code=None,
+            error_detail=None,
+        )
+        .returning(OptimizationJob.id)
+    )
+    if cancelled is not None:
+        await _settle_plan(db, job.route_plan_id, completed=False)
+    else:
+        await db.execute(
+            update(OptimizationJob)
+            .where(OptimizationJob.id == job.id, OptimizationJob.status == JobStatus.PROCESSING)
+            .values(cancel_requested=True)
+        )
     await db.commit()
     await db.refresh(job)
     return job
@@ -189,13 +211,19 @@ async def _finish(
     job.finished_at = _now()
     job.error_code = code
     job.error_detail = (message or MESSAGES.get(code or "", ""))[:500] or None
-    plan = await db.get(RoutePlan, job.route_plan_id)
-    if plan is not None:
-        if status == JobStatus.COMPLETED:
-            plan.status = PlanStatus.READY
-        else:
-            earlier = await route_plans.latest_completed_job(db, plan.id)
-            plan.status = PlanStatus.READY if earlier is not None else PlanStatus.DRAFT
+    await _settle_plan(db, job.route_plan_id, completed=status == JobStatus.COMPLETED)
+
+
+async def _settle_plan(db: AsyncSession, plan_id: UUID, completed: bool) -> None:
+    """A finished run leaves the plan ready (it has results) or back in draft."""
+    plan = await db.get(RoutePlan, plan_id)
+    if plan is None:
+        return
+    if completed:
+        plan.status = PlanStatus.READY
+    else:
+        earlier = await route_plans.latest_completed_job(db, plan.id)
+        plan.status = PlanStatus.READY if earlier is not None else PlanStatus.DRAFT
 
 
 async def recover_expired(db: AsyncSession) -> None:
@@ -246,24 +274,29 @@ async def run_one_job(
         job = await claim(db, settings)
         if job is None:
             return None
-        job_id = job.id
+        job_id, attempts = job.id, job.attempts
     log.info("optimization.claimed", job_id=str(job_id))
     try:
         await _process(sessions, router, settings, job_id)
+    except _LeaseLost:
+        log.warning("optimization.lease_lost", job_id=str(job_id))
     except Exception:
         log.exception("optimization.crashed", job_id=str(job_id))
         async with sessions() as db:
             await db.rollback()
             crashed = await db.get(OptimizationJob, job_id)
-            if crashed is not None and crashed.status == JobStatus.PROCESSING:
-                await _finish(db, crashed, JobStatus.FAILED, "INTERNAL_ERROR")
-                await db.commit()
+            if crashed is not None:
+                try:
+                    await _end(db, crashed, attempts, JobStatus.FAILED, "INTERNAL_ERROR")
+                except _LeaseLost:
+                    pass  # another worker owns it now
     return job_id
 
 
 async def _heartbeat(
     sessions: SessionFactory,
     job_id: UUID,
+    attempts: int,
     settings: Settings,
     cancel: threading.Event,
     stop: asyncio.Event,
@@ -273,7 +306,11 @@ async def _heartbeat(
         async with sessions() as db:
             requested = await db.scalar(
                 update(OptimizationJob)
-                .where(OptimizationJob.id == job_id)
+                .where(
+                    OptimizationJob.id == job_id,
+                    OptimizationJob.status == JobStatus.PROCESSING,
+                    OptimizationJob.attempts == attempts,
+                )
                 .values(lease_expires_at=_now() + timedelta(seconds=settings.job_lease_s))
                 .returning(OptimizationJob.cancel_requested)
             )
@@ -287,8 +324,44 @@ async def _heartbeat(
             continue
 
 
-async def _set_stage(db: AsyncSession, job: OptimizationJob, stage: JobStage) -> None:
-    job.stage = stage
+class _LeaseLost(Exception):
+    """Another worker owns this job now (our lease expired); stop without writing."""
+
+
+async def _own(db: AsyncSession, job: OptimizationJob, attempts: int) -> None:
+    """Lock the job row and make sure this worker still owns it (fences every write)."""
+    await db.refresh(job, with_for_update=True)
+    if job.status != JobStatus.PROCESSING or job.attempts != attempts:
+        await db.rollback()
+        raise _LeaseLost
+
+
+async def _checkpoint(
+    db: AsyncSession,
+    job: OptimizationJob,
+    attempts: int,
+    settings: Settings,
+    stage: JobStage | None = None,
+) -> None:
+    """Confirm ownership and renew the lease; called at every stage and before each
+    provider call, so slow road calls never let the lease lapse mid-job."""
+    await _own(db, job, attempts)
+    job.lease_expires_at = _now() + timedelta(seconds=settings.job_lease_s)
+    if stage is not None:
+        job.stage = stage
+    await db.commit()
+
+
+async def _end(
+    db: AsyncSession,
+    job: OptimizationJob,
+    attempts: int,
+    status: JobStatus,
+    code: str | None = None,
+    message: str | None = None,
+) -> None:
+    await _own(db, job, attempts)
+    await _finish(db, job, status, code, message)
     await db.commit()
 
 
@@ -316,13 +389,13 @@ async def _process(
         if job is None or plan is None:
             raise RuntimeError(f"job {job_id} or its plan disappeared")
         ws = job.workspace_id
+        attempts = job.attempts  # our claim; every later write is fenced on it
 
         # Re-load and re-check everything: the world may have changed since submit.
         delivery_ids, vehicle_ids = await route_plans.selection(db, plan)
         depot = await db.get(Warehouse, plan.warehouse_id)
         if depot is None or depot.deleted_at is not None or depot.lat is None or depot.lng is None:
-            await _finish(db, job, JobStatus.FAILED, "DEPOT_NOT_LOCATED")
-            await db.commit()
+            await _end(db, job, attempts, JobStatus.FAILED, "DEPOT_NOT_LOCATED")
             return
         rows = {
             d.id: d for d in await db.scalars(select(Delivery).where(Delivery.id.in_(delivery_ids)))
@@ -344,12 +417,11 @@ async def _process(
             and vrows[i].status == VehicleStatus.AVAILABLE
         ]
         if not vehicles:
-            await _finish(db, job, JobStatus.FAILED, "NO_VEHICLES")
-            await db.commit()
+            await _end(db, job, attempts, JobStatus.FAILED, "NO_VEHICLES")
             return
 
         # --- matrix
-        await _set_stage(db, job, JobStage.MATRIX)
+        await _checkpoint(db, job, attempts, settings, JobStage.MATRIX)
         depot_point = LngLat(depot.lng, depot.lat)
         points = [depot_point] + [LngLat(d.lng or 0.0, d.lat or 0.0) for d in active]
         gateway = RoutingGateway(db, router, settings)
@@ -357,8 +429,7 @@ async def _process(
             try:
                 matrix = await gateway.matrix(ws, points)
             except AppError as exc:
-                await _finish(db, job, JobStatus.FAILED, exc.code, exc.message)
-                await db.commit()
+                await _end(db, job, attempts, JobStatus.FAILED, exc.code, exc.message)
                 return
             distance_m, duration_s = matrix.distances_m, matrix.durations_s
         else:
@@ -387,10 +458,12 @@ async def _process(
         )
 
         # --- solving (in a thread, so the heartbeat keeps the lease alive)
-        await _set_stage(db, job, JobStage.SOLVING)
+        await _checkpoint(db, job, attempts, settings, JobStage.SOLVING)
         cancel_flag = threading.Event()
         stop = asyncio.Event()
-        beat = asyncio.create_task(_heartbeat(sessions, job_id, settings, cancel_flag, stop))
+        beat = asyncio.create_task(
+            _heartbeat(sessions, job_id, attempts, settings, cancel_flag, stop)
+        )
         try:
             solution: Solution = await asyncio.to_thread(solve, problem, cancel_flag.is_set)
         finally:
@@ -398,12 +471,10 @@ async def _process(
             await beat
         await db.refresh(job)
         if cancel_flag.is_set() or job.cancel_requested or solution.status == "CANCELLED":
-            await _finish(db, job, JobStatus.CANCELLED)
-            await db.commit()
+            await _end(db, job, attempts, JobStatus.CANCELLED)
             return
         if solution.status != "SOLVED":
-            await _finish(db, job, JobStatus.FAILED, solution.status)
-            await db.commit()
+            await _end(db, job, attempts, JobStatus.FAILED, solution.status)
             return
         base = baseline(problem)
         try:
@@ -411,12 +482,11 @@ async def _process(
             validate(problem, base)
         except ResultInvalid as exc:
             log.error("optimization.invalid_result", job_id=str(job_id), problem=str(exc))
-            await _finish(db, job, JobStatus.FAILED, "RESULT_VALIDATION_FAILED")
-            await db.commit()
+            await _end(db, job, attempts, JobStatus.FAILED, "RESULT_VALIDATION_FAILED")
             return
 
         # --- geometry (road lines for optimized routes; labeled straight lines otherwise)
-        await _set_stage(db, job, JobStage.GEOMETRY)
+        await _checkpoint(db, job, attempts, settings, JobStage.GEOMETRY)
         by_id = {str(d.id): d for d in active}
         geometries: list[tuple[dict[str, Any], GeometrySource]] = []
         for route in solution.routes:
@@ -425,6 +495,7 @@ async def _process(
                 + [LngLat(by_id[s].lng or 0.0, by_id[s].lat or 0.0) for s in route.stop_ids]
                 + [depot_point]
             )
+            await _checkpoint(db, job, attempts, settings)
             try:
                 geo = await gateway.route(ws, waypoints)
                 source = (
@@ -440,11 +511,10 @@ async def _process(
                 log.warning("optimization.geometry_fallback", job_id=str(job_id), code=exc.code)
                 geometries.append((_line(waypoints), GeometrySource.STRAIGHT_LINE_ESTIMATE))
 
-        # --- saving: everything in one transaction
-        await db.refresh(job)
+        # --- saving: everything in one transaction, with the job row locked as ours
+        await _own(db, job, attempts)
         if job.cancel_requested:
-            await _finish(db, job, JobStatus.CANCELLED)
-            await db.commit()
+            await _end(db, job, attempts, JobStatus.CANCELLED)
             return
         job.stage = JobStage.SAVING
         costs = await db.get(WorkspaceSettings, ws)

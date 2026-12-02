@@ -67,6 +67,12 @@ export function ResultsPanel({
           ))}
         </fieldset>
       </div>
+      {view === 'baseline' && (
+        <p className="text-warning flex items-start gap-1.5 text-xs font-medium">
+          <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          Before: straight lines between stops in your pick order (grey, dashed). Its distances use the same road data.
+        </p>
+      )}
       {(stale || results.stale) && (
         <p className="text-warning text-xs font-medium">Selections changed since this result. Optimize again to update it.</p>
       )}

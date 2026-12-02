@@ -58,7 +58,9 @@ export function PlannerPage() {
   const queryClient = useQueryClient()
   const plan = usePlan(workspace.id, planId)
   const [jobId, setJobId] = useState<string | null>(null)
-  const trackedJobId = jobId ?? plan.data?.active_job?.id ?? null
+  // The run started here, else the plan's running one, else its last finished one — so a
+  // failure or cancel that ends after a reload still shows its message.
+  const trackedJobId = jobId ?? plan.data?.active_job?.id ?? plan.data?.last_job?.id ?? null
   const job = useJob(workspace.id, trackedJobId)
   const running = job.data ? isActiveJob(job.data) : Boolean(trackedJobId)
   const results = useResults(workspace.id, planId, plan.data?.status === 'ready')

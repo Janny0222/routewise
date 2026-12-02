@@ -403,3 +403,99 @@ async def test_job_of_other_workspace_404(
             headers=csrf_headers(other_client),
         )
         assert response.status_code == 404, (method, path)
+
+
+# --- final review fixes -------------------------------------------------------------
+
+
+async def test_reclaimed_job_is_not_overwritten(
+    app: FastAPI,
+    client: AsyncClient,
+    s: dict[str, Any],
+    sessions: SessionFactory,
+    db_session: AsyncSession,
+) -> None:
+    """If another worker took the job over (lease expired), this one must not save."""
+    plan = await new_plan(client, s)
+    submitted = (await optimize(client, s, plan["id"])).json()
+
+    class ReclaimedDuringMatrix(FakeRoadRouter):
+        async def matrix(self, points: Any) -> Any:
+            await db_session.execute(
+                update(OptimizationJob)
+                .where(OptimizationJob.id == uuid.UUID(submitted["id"]))
+                .values(attempts=OptimizationJob.attempts + 1)
+            )
+            return await super().matrix(points)
+
+    await run(app, sessions, ReclaimedDuringMatrix())
+
+    assert (await db_session.scalar(select(OptimizedRoute.id))) is None
+    assert (await job(client, s, submitted["id"]))["status"] == "processing"
+
+
+async def test_lease_is_renewed_before_each_road_call(
+    app: FastAPI,
+    client: AsyncClient,
+    s: dict[str, Any],
+    sessions: SessionFactory,
+    db_session: AsyncSession,
+) -> None:
+    """Geometry is one directions call per route; each may be slow. The lease must be
+    renewed before every call, not only while solving."""
+    small = [await make_vehicle(client, s["ws"], f"S{i}", capacity_kg="15") for i in range(3)]
+    plan = await new_plan(client, s, vehicle_ids=small)  # 3 × 10 kg → one stop per van
+    submitted = (await optimize(client, s, plan["id"])).json()
+    job_id = uuid.UUID(submitted["id"])
+    leases: list[datetime] = []
+
+    class SlowDirections(FakeRoadRouter):
+        async def route(self, waypoints: Any) -> Any:
+            value = await db_session.scalar(
+                select(OptimizationJob.lease_expires_at).where(OptimizationJob.id == job_id)
+            )
+            assert value is not None
+            leases.append(value)
+            # Pretend this call took almost the whole lease.
+            await db_session.execute(
+                update(OptimizationJob)
+                .where(OptimizationJob.id == job_id)
+                .values(lease_expires_at=datetime.now(UTC) + timedelta(seconds=1))
+            )
+            return await super().route(waypoints)
+
+    await run(app, sessions, SlowDirections())
+
+    assert (await job(client, s, submitted["id"]))["status"] == "completed"
+    assert len(leases) == 3
+    lease_s = app.state.settings.job_lease_s
+    for at in leases:
+        assert at > datetime.now(UTC) + timedelta(seconds=lease_s - 15)
+
+
+async def test_cancel_does_not_overwrite_a_job_a_worker_just_claimed(
+    client: AsyncClient, s: dict[str, Any], db_session: AsyncSession
+) -> None:
+    plan = await new_plan(client, s)
+    submitted = (await optimize(client, s, plan["id"])).json()
+    stale = await db_session.get(OptimizationJob, uuid.UUID(submitted["id"]))
+    assert stale is not None and stale.status == JobStatus.QUEUED
+    # A worker claims it after the API read the row (the read copy still says queued).
+    await db_session.execute(
+        update(OptimizationJob)
+        .where(OptimizationJob.id == stale.id)
+        .values(status=JobStatus.PROCESSING, attempts=1)
+        .execution_options(synchronize_session=False)
+    )
+
+    await optimization_jobs.cancel(db_session, stale)
+
+    row = (
+        await db_session.execute(
+            select(OptimizationJob.status, OptimizationJob.cancel_requested).where(
+                OptimizationJob.id == stale.id
+            )
+        )
+    ).one()
+    assert row.status == JobStatus.PROCESSING
+    assert row.cancel_requested is True

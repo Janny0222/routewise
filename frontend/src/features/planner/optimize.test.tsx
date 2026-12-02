@@ -104,7 +104,10 @@ function setup({
     http.get(apiUrl(`${base}/optimization-jobs/j-1`), () => {
       const next = jobs[Math.min(poll, jobs.length - 1)]
       poll += 1
-      if (next.status === 'completed') current = { ...current, status: 'ready', active_job: null, last_job: next }
+      // Like the API: a finished job leaves the plan with no active job.
+      if (!['queued', 'processing'].includes(next.status)) {
+        current = { ...current, status: next.status === 'completed' ? 'ready' : 'draft', active_job: null, last_job: next }
+      }
       return HttpResponse.json(next)
     }),
     http.post(apiUrl(`${base}/optimization-jobs/j-1/cancel`), () => {
@@ -231,6 +234,32 @@ describe('Optimize', () => {
     expect(await screen.findByText('Drawing routes on roads…')).toBeInTheDocument()
     expect(await screen.findByRole('region', { name: 'Optimization result' })).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: /MS-A/ })).toBeChecked()
+  })
+
+  it('still explains a failure that finished after a reload', async () => {
+    const failed = job('failed', { error_code: 'INFEASIBLE', error_message: "These deliveries don't fit the selected vehicles. Allow dropping deliveries or add a vehicle." })
+    setup({
+      path: `/w/${ws.id}/planner/p-1`,
+      planState: plan({ status: 'optimizing', active_job: job('processing', { stage: 'solving' }) }),
+      jobs: [job('processing', { stage: 'solving' }), failed],
+      result: null,
+    })
+
+    expect(await screen.findByText(/don't fit the selected vehicles/)).toBeInTheDocument()
+    // The plan refetches after the job ends (no active job any more): the message must stay.
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(screen.getByText(/don't fit the selected vehicles/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Allow dropping deliveries' })).toBeInTheDocument()
+  })
+
+  it('labels the Before view as straight lines between stops', async () => {
+    const { user } = setup()
+    await pickAndOptimize(user)
+    const result = await screen.findByRole('region', { name: 'Optimization result' })
+
+    await user.click(within(result).getByRole('button', { name: 'Before' }))
+
+    expect(within(result).getByText(/Before: straight lines between stops in your pick order/)).toBeInTheDocument()
   })
 
   it('labels straight-line result geometry as an estimate', async () => {
