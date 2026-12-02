@@ -9,6 +9,7 @@ from app.domain import (
     GeometrySource,
     JobStage,
     JobStatus,
+    Objective,
     PlanStatus,
     RouteStatus,
     StopStatus,
@@ -25,6 +26,9 @@ class PlanIn(BaseModel):
     delivery_ids: DeliveryIds  # in pick order — the baseline order
     vehicle_ids: VehicleIds
     allow_drops: bool = False
+    #: The day the routes run (default: today in the workspace's time zone).
+    plan_date: date | None = None
+    objective: Objective = Objective.DISTANCE
 
 
 class PlanPatch(BaseModel):
@@ -33,6 +37,8 @@ class PlanPatch(BaseModel):
     delivery_ids: DeliveryIds | None = None
     vehicle_ids: VehicleIds | None = None
     allow_drops: bool | None = None
+    plan_date: date | None = None
+    objective: Objective | None = None
 
 
 class JobOut(BaseModel):
@@ -53,6 +59,7 @@ class PlanOut(BaseModel):
     name: str
     warehouse_id: UUID
     allow_drops: bool
+    objective: Objective
     status: PlanStatus
     delivery_ids: list[UUID]
     vehicle_ids: list[UUID]
@@ -72,7 +79,8 @@ class Assignment(BaseModel):
 
 
 class PublishIn(BaseModel):
-    plan_date: date
+    #: Optional: the plan's own date is used; if sent, it must match it.
+    plan_date: date | None = None
     assignments: Annotated[list[Assignment], Field(min_length=1, max_length=20)]
 
 
@@ -88,6 +96,9 @@ class StopOut(BaseModel):
     leg_distance_m: int
     leg_duration_s: int
     load_after_kg: float
+    planned_arrival: datetime | None
+    window_start: datetime | None
+    window_end: datetime | None
     lat: float
     lng: float
     status: StopStatus
@@ -114,6 +125,8 @@ class RouteOut(BaseModel):
     status: RouteStatus
     started_at: datetime | None
     completed_at: datetime | None
+    planned_start: datetime | None
+    planned_end: datetime | None
     stops: list[StopOut]
 
 

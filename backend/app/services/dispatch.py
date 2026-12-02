@@ -62,7 +62,10 @@ def invalid(current: str, message: str) -> AppError:
 
 def fingerprint(d: Delivery) -> str:
     """What the optimizer used from a delivery; a change means its results are outdated."""
-    return f"{d.lat:.6f},{d.lng:.6f},{d.weight_kg},{d.service_minutes},{d.priority.value}"
+    window = f"{d.window_start.isoformat() if d.window_start else ''}~" + (
+        d.window_end.isoformat() if d.window_end else ""
+    )
+    return f"{d.lat:.6f},{d.lng:.6f},{d.weight_kg},{d.service_minutes},{d.priority.value},{window}"
 
 
 def set_delivery_status(
@@ -155,7 +158,7 @@ async def publish(
     db: AsyncSession,
     ctx: WorkspaceContext,
     plan: RoutePlan,
-    plan_date: date,
+    plan_date: date | None,
     assignments: list[tuple[UUID, UUID]],
 ) -> RoutePlan:
     if plan.status in DISPATCHED_PLAN_STATUSES:
@@ -170,6 +173,12 @@ async def publish(
     if job.plan_selection_version != plan.selection_version:
         raise conflict("RESULTS_STALE", "The plan changed since it was optimized. Optimize again.")
 
+    if plan_date is not None and plan_date != plan.plan_date:
+        raise conflict(
+            "PLAN_DATE_CHANGED",
+            "This plan was optimized for another date. Change the plan's date and optimize again.",
+        )
+    plan_date = plan.plan_date or _today(ctx.workspace.timezone)
     today = _today(ctx.workspace.timezone)
     if not today - timedelta(days=1) <= plan_date <= today + timedelta(days=60):
         raise AppError(
@@ -376,6 +385,8 @@ async def route_out(db: AsyncSession, route: OptimizedRoute, plan: RoutePlan) ->
         status=route.status,
         started_at=route.started_at,
         completed_at=route.completed_at,
+        planned_start=route.planned_start,
+        planned_end=route.planned_end,
         distance_m=route.distance_m,
         drive_s=route.drive_s,
         service_s=route.service_s,
@@ -402,6 +413,9 @@ async def route_out(db: AsyncSession, route: OptimizedRoute, plan: RoutePlan) ->
                 failure_reason=s.failure_reason,
                 note=s.note,
                 completed_at=s.completed_at,
+                planned_arrival=s.planned_arrival,
+                window_start=d.window_start,
+                window_end=d.window_end,
             )
             for s in stops
             if (d := deliveries.get(s.delivery_id)) is not None

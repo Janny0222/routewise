@@ -43,6 +43,16 @@ class DeliveryStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class Objective(StrEnum):
+    """What "best" means for an optimization run (Phase 7b)."""
+
+    DISTANCE = "distance"
+    TIME = "time"
+    VEHICLES = "vehicles"
+    BALANCE = "balance"
+    COST = "cost"
+
+
 class Priority(StrEnum):
     LOW = "low"
     NORMAL = "normal"

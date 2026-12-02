@@ -16,6 +16,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import structlog
 from sqlalchemy import select, update
@@ -39,6 +40,7 @@ from app.domain import (
 from app.integrations.routing.base import LngLat, RoutingProvider
 from app.models import (
     Delivery,
+    Driver,
     OptimizationJob,
     OptimizedRoute,
     RoutePlan,
@@ -46,6 +48,7 @@ from app.models import (
     UnassignedDelivery,
     Vehicle,
     Warehouse,
+    Workspace,
     WorkspaceSettings,
 )
 from app.optimization.baseline import baseline
@@ -59,6 +62,7 @@ from app.services import route_plans
 from app.services.context import WorkspaceContext
 from app.services.dispatch import fingerprint
 from app.services.routing import RoutingGateway
+from app.services.timing import at, day_bounds, window_seconds
 
 log = structlog.get_logger(__name__)
 
@@ -404,12 +408,25 @@ async def _process(
         rows = {
             d.id: d for d in await db.scalars(select(Delivery).where(Delivery.id.in_(delivery_ids)))
         }
-        active = [rows[i] for i in delivery_ids if _plannable(rows.get(i))]
+        plannable = [rows[i] for i in delivery_ids if _plannable(rows.get(i))]
         gone = [
             Unassigned(str(i), "NO_LONGER_PLANNABLE")
             for i in delivery_ids
             if not _plannable(rows.get(i))
         ]
+        # Times: seconds since 00:00 of the plan date in the workspace's zone.
+        workspace = await db.get(Workspace, ws)
+        tz = workspace.timezone if workspace else "Asia/Manila"
+        plan_date = plan.plan_date or datetime.now(ZoneInfo(tz)).date()
+        windows: dict[UUID, tuple[int, int] | None] = {}
+        active = []
+        for d in plannable:
+            window = window_seconds(d.window_start, d.window_end, plan_date, tz)
+            if window == "OFF_DATE":
+                gone.append(Unassigned(str(d.id), "WINDOW_NOT_ON_PLAN_DATE"))
+            else:
+                windows[d.id] = window
+                active.append(d)
         vrows = {
             v.id: v for v in await db.scalars(select(Vehicle).where(Vehicle.id.in_(vehicle_ids)))
         }
@@ -423,6 +440,39 @@ async def _process(
         if not vehicles:
             await _end(db, job, attempts, JobStatus.FAILED, "NO_VEHICLES")
             return
+        default_drivers = {
+            d.id: d
+            for d in await db.scalars(
+                select(Driver).where(Driver.id.in_({v.driver_id for v in vehicles if v.driver_id}))
+            )
+        }
+        costs = await db.get(WorkspaceSettings, ws)
+        fuel = costs.fuel_price_per_l if costs else Decimal(0)
+        maint = costs.maint_cost_per_km if costs else Decimal(0)
+        hourly = costs.driver_hourly_cost if costs else Decimal(0)
+
+        def solver_vehicle(v: Vehicle) -> SolverVehicle:
+            driver = default_drivers.get(v.driver_id) if v.driver_id else None
+            start_s, end_s = day_bounds(
+                depot.opens_at,
+                depot.closes_at,
+                v.shift_start,
+                v.shift_end,
+                driver.shift_start if driver else None,
+                driver.shift_end if driver else None,
+            )
+            # Cost objective rates in thousandths of a centavo: per meter and per second.
+            per_km_pesos = fuel / v.km_per_liter + maint
+            return SolverVehicle(
+                id=str(v.id),
+                capacity_g=int(v.capacity_kg * 1000),
+                max_stops=v.max_stops,
+                start_s=start_s,
+                end_s=end_s,
+                max_route_s=v.max_route_minutes * 60 if v.max_route_minutes else None,
+                centavos_per_m_milli=int(per_km_pesos * 100),
+                centavos_per_s_milli=int(hourly * 100_000 / 3600),
+            )
 
         # --- matrix
         await _checkpoint(db, job, attempts, settings, JobStage.MATRIX)
@@ -446,19 +496,16 @@ async def _process(
                     demand_g=int(d.weight_kg * 1000),
                     service_s=d.service_minutes * 60,
                     priority=d.priority.value,
+                    window=windows[d.id],
                 )
                 for d in active
             ],
-            vehicles=[
-                SolverVehicle(
-                    id=str(v.id), capacity_g=int(v.capacity_kg * 1000), max_stops=v.max_stops
-                )
-                for v in vehicles
-            ],
+            vehicles=[solver_vehicle(v) for v in vehicles],
             distance_m=distance_m,
             duration_s=duration_s,
             allow_drops=plan.allow_drops,
             time_limit_s=int(job.solver_params.get("time_limit_s", 10)),
+            objective=plan.objective.value,
         )
 
         # --- solving (in a thread, so the heartbeat keeps the lease alive)
@@ -521,7 +568,6 @@ async def _process(
             await _end(db, job, attempts, JobStatus.CANCELLED)
             return
         job.stage = JobStage.SAVING
-        costs = await db.get(WorkspaceSettings, ws)
         index = {s.id: i + 1 for i, s in enumerate(problem.stops)}
         demand = {s.id: s.demand_g for s in problem.stops}
         vehicle_rows = {str(v.id): v for v in vehicles}
@@ -555,6 +601,8 @@ async def _process(
                 cost_centavos=cost.cost_centavos,
                 geometry=geometry,
                 geometry_source=source,
+                planned_start=at(plan_date, tz, route.start_s),
+                planned_end=at(plan_date, tz, route.end_s),
             )
             db.add(row)
             previous, load = 0, 0
@@ -573,6 +621,7 @@ async def _process(
                         leg_distance_m=arc[0],
                         leg_duration_s=arc[1],
                         load_after_g=load,
+                        planned_arrival=at(plan_date, tz, route.arrivals_s[seq]),
                     )
                 )
                 previous = node

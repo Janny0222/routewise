@@ -33,6 +33,7 @@ from app.domain import (
     GeometrySource,
     JobStage,
     JobStatus,
+    Objective,
     PlanStatus,
     RouteKind,
     RouteStatus,
@@ -62,6 +63,12 @@ class RoutePlan(UUIDPkMixin, TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     warehouse_id: Mapped[UUID] = mapped_column(nullable=False)
     allow_drops: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    objective: Mapped[Objective] = mapped_column(
+        str_enum(Objective, "objective"),
+        nullable=False,
+        default=Objective.DISTANCE,
+        server_default=Objective.DISTANCE.value,
+    )
     status: Mapped[PlanStatus] = mapped_column(
         str_enum(PlanStatus, "plan_status"), nullable=False, default=PlanStatus.DRAFT
     )
@@ -194,6 +201,9 @@ class OptimizedRoute(UUIDPkMixin, Base):
     )
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: Planned depot departure and return (Phase 7b; null for older results).
+    planned_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    planned_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class RouteStop(UUIDPkMixin, Base):
@@ -211,6 +221,8 @@ class RouteStop(UUIDPkMixin, Base):
     leg_distance_m: Mapped[int] = mapped_column(Integer, nullable=False)
     leg_duration_s: Mapped[int] = mapped_column(Integer, nullable=False)
     load_after_g: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    #: Planned arrival (= start of service) from road travel times; not a live ETA.
+    planned_arrival: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     status: Mapped[StopStatus] = mapped_column(
         str_enum(StopStatus, "stop_status"),
         nullable=False,

@@ -28,6 +28,10 @@ class DriverStopOut(BaseModel):
     failure_reason: FailureReason | None
     note: str | None
     completed_at: datetime | None
+    #: From road travel times, no live traffic.
+    planned_arrival: datetime | None
+    window_start: datetime | None
+    window_end: datetime | None
 
 
 class DriverRouteOut(BaseModel):
@@ -40,6 +44,8 @@ class DriverRouteOut(BaseModel):
     status: RouteStatus
     started_at: datetime | None
     completed_at: datetime | None
+    planned_start: datetime | None
+    planned_end: datetime | None
     distance_m: int
     drive_s: int
     service_s: int

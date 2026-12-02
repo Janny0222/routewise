@@ -7,7 +7,9 @@ same workspace) plus the optimization caps. Changing a plan's selection bumps it
 """
 
 from collections.abc import Sequence
+from datetime import date, datetime, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -171,6 +173,7 @@ async def plan_out(db: AsyncSession, plan: RoutePlan) -> PlanOut:
         name=plan.name,
         warehouse_id=plan.warehouse_id,
         allow_drops=plan.allow_drops,
+        objective=plan.objective,
         status=plan.status,
         delivery_ids=delivery_ids,
         vehicle_ids=vehicle_ids,
@@ -194,6 +197,18 @@ async def list_plans(db: AsyncSession, ctx: WorkspaceContext) -> list[RoutePlan]
 
 
 # --- writes ----------------------------------------------------------------------------
+
+
+def today_in(timezone: str) -> date:
+    return datetime.now(ZoneInfo(timezone)).date()
+
+
+def check_plan_date(plan_date: date, timezone: str) -> None:
+    today = today_in(timezone)
+    if not today - timedelta(days=1) <= plan_date <= today + timedelta(days=60):
+        raise AppError(
+            422, "PLAN_DATE_OUT_OF_RANGE", "Pick a date from yesterday to 60 days ahead."
+        )
 
 
 async def _replace_selection(
@@ -228,11 +243,15 @@ async def create_plan(
     db: AsyncSession, ctx: WorkspaceContext, settings: Settings, data: PlanIn
 ) -> RoutePlan:
     await check_selection(db, ctx, settings, data.warehouse_id, data.delivery_ids, data.vehicle_ids)
+    plan_date = data.plan_date or today_in(ctx.workspace.timezone)
+    check_plan_date(plan_date, ctx.workspace.timezone)
     plan = RoutePlan(
         workspace_id=ctx.workspace.id,
         name=data.name,
         warehouse_id=data.warehouse_id,
         allow_drops=data.allow_drops,
+        objective=data.objective,
+        plan_date=plan_date,
         status=PlanStatus.DRAFT,
         selection_version=1,
         created_by=ctx.user.id,
@@ -266,19 +285,27 @@ async def update_plan(
     new_vehicles = data.vehicle_ids if data.vehicle_ids is not None else vehicle_ids
     new_depot = data.warehouse_id or plan.warehouse_id
     new_drops = plan.allow_drops if data.allow_drops is None else data.allow_drops
+    new_date = data.plan_date or plan.plan_date
+    new_objective = data.objective or plan.objective
     changed = (
         new_deliveries != delivery_ids
         or new_vehicles != vehicle_ids
         or new_depot != plan.warehouse_id
         or new_drops != plan.allow_drops
+        or new_date != plan.plan_date
+        or new_objective != plan.objective
     )
     if changed and plan.status in DISPATCHED_PLAN_STATUSES:
         raise conflict("PLAN_PUBLISHED", "Published plans can't be changed — unpublish first.")
     if changed:
         await check_selection(db, ctx, settings, new_depot, new_deliveries, new_vehicles)
+        if new_date is not None and new_date != plan.plan_date:
+            check_plan_date(new_date, ctx.workspace.timezone)
         await _replace_selection(db, plan, new_deliveries, new_vehicles)
         plan.warehouse_id = new_depot
         plan.allow_drops = new_drops
+        plan.plan_date = new_date
+        plan.objective = new_objective
         plan.selection_version += 1
         plan.status = PlanStatus.DRAFT
     if data.name is not None:
@@ -333,9 +360,14 @@ async def get_results(db: AsyncSession, plan: RoutePlan) -> ResultsOut:
     )
     delivery_ids = {s.delivery_id for s in stops} | {u.delivery_id for u in unassigned}
     rows = await db.execute(
-        select(Delivery.id, Delivery.reference, Delivery.lat, Delivery.lng).where(
-            Delivery.id.in_(delivery_ids)
-        )
+        select(
+            Delivery.id,
+            Delivery.reference,
+            Delivery.lat,
+            Delivery.lng,
+            Delivery.window_start,
+            Delivery.window_end,
+        ).where(Delivery.id.in_(delivery_ids))
     )
     info = {row.id: row for row in rows}
     references = {k: v.reference for k, v in info.items()}
@@ -375,6 +407,8 @@ async def get_results(db: AsyncSession, plan: RoutePlan) -> ResultsOut:
                     status=r.status,
                     started_at=r.started_at,
                     completed_at=r.completed_at,
+                    planned_start=r.planned_start,
+                    planned_end=r.planned_end,
                     stops=[
                         StopOut(
                             stop_id=s.id,
@@ -384,6 +418,9 @@ async def get_results(db: AsyncSession, plan: RoutePlan) -> ResultsOut:
                             leg_distance_m=s.leg_distance_m,
                             leg_duration_s=s.leg_duration_s,
                             load_after_kg=s.load_after_g / 1000,
+                            planned_arrival=s.planned_arrival,
+                            window_start=info[s.delivery_id].window_start,
+                            window_end=info[s.delivery_id].window_end,
                             lat=info[s.delivery_id].lat or 0.0,
                             lng=info[s.delivery_id].lng or 0.0,
                             status=s.status,

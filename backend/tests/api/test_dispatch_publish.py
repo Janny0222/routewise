@@ -208,21 +208,26 @@ async def test_publish_requires_a_driver_per_route_and_no_double_booking(
 async def test_plan_date_window(
     app: FastAPI, client: AsyncClient, sessions: SessionFactory, s: dict[str, Any]
 ) -> None:
+    """Since 7b the date belongs to the plan (set before optimizing); publish uses it."""
     plan = await one_route_plan(app, client, sessions, s)
     driver = await driver_record(client, s["ws"], "Ana", None)
     assignment = [{"vehicle_id": s["vans"][0], "driver_id": driver}]
 
-    for bad in (today() - timedelta(days=2), today() + timedelta(days=61)):
-        response = await publish(client, s["ws"], plan["id"], assignment, plan_date=str(bad))
-        assert response.status_code == 422
-        assert response.json()["error"]["code"] == "PLAN_DATE_OUT_OF_RANGE"
-    ok = await publish(
-        client,
-        s["ws"],
-        plan["id"],
-        assignment,
-        plan_date=str(today() - timedelta(days=1)),
+    too_early = await client.patch(
+        url(s, f"/route-plans/{plan['id']}"),
+        json={"plan_date": str(today() - timedelta(days=2))},
+        headers=csrf_headers(client),
     )
+    assert too_early.status_code == 422
+    assert too_early.json()["error"]["code"] == "PLAN_DATE_OUT_OF_RANGE"
+
+    other = await publish(
+        client, s["ws"], plan["id"], assignment, plan_date=str(today() + timedelta(days=61))
+    )
+    assert other.status_code == 409
+    assert other.json()["error"]["code"] == "PLAN_DATE_CHANGED"
+
+    ok = await publish(client, s["ws"], plan["id"], assignment)
     assert ok.status_code == 200
 
 
