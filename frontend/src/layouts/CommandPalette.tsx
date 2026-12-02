@@ -13,11 +13,12 @@ import {
 import { useMe } from '@/features/auth/queries'
 import { useResolvedTheme } from '@/hooks/use-theme'
 import { useUiStore } from '@/stores/ui'
-import { navItems, workspacePath } from './nav-items'
+import type { Role } from '@/lib/api/types'
+import { navItemsFor, workspacePath } from './nav-items'
 import { useSignOut } from './account'
 import { WorkspaceBadge } from './WorkspaceSwitcher'
 
-export function CommandPalette({ workspaceId }: { workspaceId: string }) {
+export function CommandPalette({ workspaceId, role }: { workspaceId: string; role: Role }) {
   const open = useUiStore((s) => s.commandOpen)
   const setOpen = useUiStore((s) => s.setCommandOpen)
   const setTheme = useUiStore((s) => s.setTheme)
@@ -48,7 +49,7 @@ export function CommandPalette({ workspaceId }: { workspaceId: string }) {
       <CommandList>
         <CommandEmpty>Nothing matches that.</CommandEmpty>
         <CommandGroup heading="Go to">
-          {navItems.map((item) => (
+          {navItemsFor(role).map((item) => (
             <CommandItem key={item.segment} onSelect={run(() => navigate(workspacePath(workspaceId, item.segment)))}>
               <item.icon aria-hidden="true" />
               {item.label}

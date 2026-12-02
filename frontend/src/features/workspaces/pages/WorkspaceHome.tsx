@@ -1,5 +1,6 @@
 import { Navigate } from 'react-router'
 import { useMe } from '@/features/auth/queries'
+import { homeSegment } from '@/layouts/nav-items'
 import { useUiStore } from '@/stores/ui'
 
 /** `/`: open the last-used workspace if still a member, else the first, else onboarding. */
@@ -13,5 +14,5 @@ export function WorkspaceHome() {
 
   const target =
     memberships.find((m) => m.workspace_id === lastWorkspaceId) ?? memberships[0]
-  return <Navigate to={`/w/${target.workspace_id}/overview`} replace />
+  return <Navigate to={`/w/${target.workspace_id}/${homeSegment(target.role)}`} replace />
 }

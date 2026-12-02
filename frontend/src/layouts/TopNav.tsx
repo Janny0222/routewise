@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import type { Workspace } from '@/lib/api/types'
 import { cn } from '@/lib/utils'
 import { useUiStore } from '@/stores/ui'
-import { navItems, workspacePath } from './nav-items'
+import { homeSegment, navItemsFor, workspacePath } from './nav-items'
 import { ThemeToggle } from './ThemeToggle'
 import { UserMenu } from './UserMenu'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
@@ -17,14 +17,14 @@ export function TopNav({ workspace }: { workspace: Workspace }) {
   return (
     <header className="bg-card/85 supports-backdrop-filter:bg-card/70 sticky top-0 z-40 border-b backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-2 px-3 sm:gap-3 sm:px-4">
-        <Link to={workspacePath(workspace.id)} className="rounded-md" aria-label="RouteWise home">
+        <Link to={workspacePath(workspace.id, homeSegment(workspace.role))} className="rounded-md" aria-label="RouteWise home">
           <Logo showWordmark={false} className="sm:hidden" />
           <Logo className="hidden sm:inline-flex" />
         </Link>
         <WorkspaceSwitcher current={workspace} />
 
         <nav aria-label="Main" className="ml-2 hidden items-center gap-0.5 lg:flex">
-          {navItems.map((item) => (
+          {navItemsFor(workspace.role).map((item) => (
             <NavLink
               key={item.segment}
               to={workspacePath(workspace.id, item.segment)}

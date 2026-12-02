@@ -67,3 +67,8 @@ export type OptimizationJob = Schemas['JobOut']
 export type PlanResults = Schemas['ResultsOut']
 export type PlanRoute = Schemas['RouteOut']
 export type UnassignedDelivery = Schemas['UnassignedOut']
+
+// Phase 7a — dispatch
+export type DriverRoute = Schemas['DriverRouteOut']
+export type DriverStop = Schemas['DriverStopOut']
+export type FailureReason = Schemas['FailureReason']

@@ -19,8 +19,8 @@ export function AppShell({ workspace, children }: { workspace: Workspace; childr
       <main id="main" className="mx-auto w-full max-w-[1440px] px-4 pt-6 pb-24 lg:pb-10">
         {children}
       </main>
-      <BottomNav workspaceId={workspace.id} />
-      <CommandPalette workspaceId={workspace.id} />
+      <BottomNav workspaceId={workspace.id} role={workspace.role} />
+      <CommandPalette workspaceId={workspace.id} role={workspace.role} />
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { RedirectIfAuthed, RequireAuth } from '@/features/auth/RequireAuth'
+import { WorkspaceIndex } from '@/features/workspaces/WorkspaceIndex'
 import { WorkspaceHome } from '@/features/workspaces/pages/WorkspaceHome'
 import { WorkspaceLayout } from '@/features/workspaces/WorkspaceLayout'
 import { RootErrorBoundary, RouteLoading } from './RootErrorBoundary'
@@ -65,7 +66,15 @@ const appRoutes: RouteObject[] = [
         path: '/w/:workspaceId',
         element: <WorkspaceLayout />,
         children: [
-          { index: true, element: <Navigate to="overview" replace /> },
+          { index: true, element: <WorkspaceIndex /> },
+          {
+            path: 'my-route',
+            ...page(async () => ({ Component: (await import('@/features/driver/MyRoutePage')).MyRoutePage })),
+          },
+          {
+            path: 'routes/:routeId',
+            ...page(async () => ({ Component: (await import('@/features/driver/RoutePage')).RoutePage })),
+          },
           {
             path: 'overview',
             ...page(async () => ({ Component: (await import('@/features/dashboard/OverviewPage')).OverviewPage })),
