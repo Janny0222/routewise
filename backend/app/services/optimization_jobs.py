@@ -144,6 +144,9 @@ async def submit(
         solver_params={
             "time_limit_s": limit,
             "allow_drops": plan.allow_drops,
+            # Edits are refused while a job is active (PLAN_BUSY), so this is the
+            # objective the worker solves with.
+            "objective": plan.objective.value,
             "first_solution": "PATH_CHEAPEST_ARC",
             "metaheuristic": "GUIDED_LOCAL_SEARCH",
         },

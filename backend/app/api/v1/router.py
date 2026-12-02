@@ -10,6 +10,7 @@ from app.api.v1 import (
     members,
     notifications,
     optimization,
+    reports,
     route_plans,
     routing,
     workspaces,
@@ -28,3 +29,4 @@ api_router.include_router(route_plans.router)
 api_router.include_router(optimization.router)
 api_router.include_router(dispatch.router)
 api_router.include_router(notifications.router)
+api_router.include_router(reports.router)

@@ -180,6 +180,24 @@
         "title": "ComparisonOut",
         "type": "object"
       },
+      "Count": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "count"
+        ],
+        "title": "Count",
+        "type": "object"
+      },
       "CsvImportOut": {
         "properties": {
           "created": {
@@ -259,6 +277,91 @@
           "errors"
         ],
         "title": "CsvRowOut",
+        "type": "object"
+      },
+      "DeliveriesReport": {
+        "properties": {
+          "by_day": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryDay"
+            },
+            "title": "By Day",
+            "type": "array"
+          },
+          "completion_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completion Rate"
+          },
+          "failure_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "Failure Reasons",
+            "type": "array"
+          },
+          "from": {
+            "format": "date",
+            "title": "From",
+            "type": "string"
+          },
+          "on_time": {
+            "$ref": "#/components/schemas/OnTime"
+          },
+          "to": {
+            "format": "date",
+            "title": "To",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/DeliveryTotals"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "totals",
+          "completion_rate",
+          "on_time",
+          "by_day",
+          "failure_reasons"
+        ],
+        "title": "DeliveriesReport",
+        "type": "object"
+      },
+      "DeliveryDay": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "delivered": {
+            "title": "Delivered",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "delivered",
+          "failed",
+          "pending"
+        ],
+        "title": "DeliveryDay",
         "type": "object"
       },
       "DeliveryIn": {
@@ -615,6 +718,34 @@
           "by_location_status"
         ],
         "title": "DeliverySummary",
+        "type": "object"
+      },
+      "DeliveryTotals": {
+        "properties": {
+          "delivered": {
+            "title": "Delivered",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "stops": {
+            "title": "Stops",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stops",
+          "delivered",
+          "failed",
+          "pending"
+        ],
+        "title": "DeliveryTotals",
         "type": "object"
       },
       "DeliveryUpdate": {
@@ -1385,6 +1516,106 @@
         "title": "FailureReason",
         "type": "string"
       },
+      "FleetReport": {
+        "properties": {
+          "from": {
+            "format": "date",
+            "title": "From",
+            "type": "string"
+          },
+          "to": {
+            "format": "date",
+            "title": "To",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/FleetRow"
+          },
+          "vehicles": {
+            "items": {
+              "$ref": "#/components/schemas/FleetRow"
+            },
+            "title": "Vehicles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "vehicles",
+          "totals"
+        ],
+        "title": "FleetReport",
+        "type": "object"
+      },
+      "FleetRow": {
+        "properties": {
+          "avg_load_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Load Pct"
+          },
+          "completed_routes": {
+            "title": "Completed Routes",
+            "type": "integer"
+          },
+          "estimated_cost_centavos": {
+            "title": "Estimated Cost Centavos",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "planned_distance_m": {
+            "title": "Planned Distance M",
+            "type": "integer"
+          },
+          "planned_duration_s": {
+            "title": "Planned Duration S",
+            "type": "integer"
+          },
+          "routes": {
+            "title": "Routes",
+            "type": "integer"
+          },
+          "stops": {
+            "title": "Stops",
+            "type": "integer"
+          },
+          "vehicle_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Id"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "name",
+          "routes",
+          "completed_routes",
+          "stops",
+          "planned_distance_m",
+          "planned_duration_s",
+          "avg_load_pct",
+          "estimated_cost_centavos"
+        ],
+        "title": "FleetRow",
+        "type": "object"
+      },
       "ForgotPasswordIn": {
         "properties": {
           "email": {
@@ -1908,6 +2139,82 @@
         "title": "MembershipOut",
         "type": "object"
       },
+      "NotificationListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "unread_count": {
+            "title": "Unread Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "unread_count"
+        ],
+        "title": "NotificationListOut",
+        "type": "object"
+      },
+      "NotificationOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "type": {
+            "$ref": "#/components/schemas/NotificationType"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "payload",
+          "read_at",
+          "created_at"
+        ],
+        "title": "NotificationOut",
+        "type": "object"
+      },
+      "NotificationType": {
+        "enum": [
+          "route_assigned",
+          "route_unassigned",
+          "optimization_completed",
+          "optimization_failed",
+          "stop_failed",
+          "route_completed"
+        ],
+        "title": "NotificationType",
+        "type": "string"
+      },
       "Objective": {
         "description": "What \"best\" means for an optimization run (Phase 7b).",
         "enum": [
@@ -1919,6 +2226,88 @@
         ],
         "title": "Objective",
         "type": "string"
+      },
+      "OnTime": {
+        "properties": {
+          "on_time": {
+            "title": "On Time",
+            "type": "integer"
+          },
+          "with_window": {
+            "title": "With Window",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "with_window",
+          "on_time"
+        ],
+        "title": "OnTime",
+        "type": "object"
+      },
+      "OptimizationReport": {
+        "properties": {
+          "avg_solve_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Solve Ms"
+          },
+          "failure_codes": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "Failure Codes",
+            "type": "array"
+          },
+          "from": {
+            "format": "date",
+            "title": "From",
+            "type": "string"
+          },
+          "objectives": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "Objectives",
+            "type": "array"
+          },
+          "runs": {
+            "$ref": "#/components/schemas/Runs"
+          },
+          "savings": {
+            "$ref": "#/components/schemas/Savings"
+          },
+          "to": {
+            "format": "date",
+            "title": "To",
+            "type": "string"
+          },
+          "unassigned_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "Unassigned Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "runs",
+          "avg_solve_ms",
+          "failure_codes",
+          "savings",
+          "unassigned_reasons",
+          "objectives"
+        ],
+        "title": "OptimizationReport",
+        "type": "object"
       },
       "Page_DeliveryOut_": {
         "properties": {
@@ -2377,6 +2766,19 @@
         "title": "PublishIn",
         "type": "object"
       },
+      "ReadAllOut": {
+        "properties": {
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated"
+        ],
+        "title": "ReadAllOut",
+        "type": "object"
+      },
       "RegisterIn": {
         "properties": {
           "email": {
@@ -2752,6 +3154,67 @@
         ],
         "title": "RouteStatus",
         "type": "string"
+      },
+      "Runs": {
+        "properties": {
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "completed",
+          "failed",
+          "cancelled"
+        ],
+        "title": "Runs",
+        "type": "object"
+      },
+      "Savings": {
+        "properties": {
+          "compared_runs": {
+            "title": "Compared Runs",
+            "type": "integer"
+          },
+          "cost_centavos": {
+            "title": "Cost Centavos",
+            "type": "integer"
+          },
+          "distance_m": {
+            "title": "Distance M",
+            "type": "integer"
+          },
+          "duration_s": {
+            "title": "Duration S",
+            "type": "integer"
+          },
+          "skipped_runs": {
+            "title": "Skipped Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "compared_runs",
+          "skipped_runs",
+          "distance_m",
+          "duration_s",
+          "cost_centavos"
+        ],
+        "title": "Savings",
+        "type": "object"
       },
       "StatusHistoryOut": {
         "properties": {
@@ -3138,6 +3601,134 @@
           "detail"
         ],
         "title": "UnassignedOut",
+        "type": "object"
+      },
+      "UsageDay": {
+        "properties": {
+          "cache_hits": {
+            "title": "Cache Hits",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "endpoint": {
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "rate_limited": {
+            "title": "Rate Limited",
+            "type": "integer"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "provider",
+          "endpoint",
+          "requests",
+          "cache_hits",
+          "errors",
+          "rate_limited"
+        ],
+        "title": "UsageDay",
+        "type": "object"
+      },
+      "UsageOut": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/UsageDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "from": {
+            "format": "date",
+            "title": "From",
+            "type": "string"
+          },
+          "to": {
+            "format": "date",
+            "title": "To",
+            "type": "string"
+          },
+          "today": {
+            "items": {
+              "$ref": "#/components/schemas/UsageToday"
+            },
+            "title": "Today",
+            "type": "array"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "days",
+          "today"
+        ],
+        "title": "UsageOut",
+        "type": "object"
+      },
+      "UsageToday": {
+        "properties": {
+          "endpoint": {
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "global_budget": {
+            "title": "Global Budget",
+            "type": "integer"
+          },
+          "global_used": {
+            "title": "Global Used",
+            "type": "integer"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "warning",
+              "exhausted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "workspace_budget": {
+            "title": "Workspace Budget",
+            "type": "integer"
+          },
+          "workspace_used": {
+            "title": "Workspace Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "provider",
+          "endpoint",
+          "workspace_used",
+          "workspace_budget",
+          "global_used",
+          "global_budget",
+          "status"
+        ],
+        "title": "UsageToday",
         "type": "object"
       },
       "UserOut": {
@@ -6205,6 +6796,156 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_id}/notifications": {
+      "get": {
+        "description": "The caller's latest 50 notifications in this workspace, newest first.",
+        "operationId": "list_notifications_api_v1_workspaces__workspace_id__notifications_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unread",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Unread",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Notifications",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/notifications/read-all": {
+      "post": {
+        "operationId": "read_all_api_v1_workspaces__workspace_id__notifications_read_all_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadAllOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read All",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/notifications/{notification_id}/read": {
+      "post": {
+        "operationId": "read_one_api_v1_workspaces__workspace_id__notifications__notification_id__read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Notification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read One",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/optimization-jobs/{job_id}": {
       "get": {
         "operationId": "get_job_api_v1_workspaces__workspace_id__optimization_jobs__job_id__get",
@@ -6308,6 +7049,237 @@
         "summary": "Cancel Job",
         "tags": [
           "optimization"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/reports/deliveries": {
+      "get": {
+        "operationId": "deliveries_report_api_v1_workspaces__workspace_id__reports_deliveries_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveriesReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Deliveries Report",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/reports/fleet": {
+      "get": {
+        "operationId": "fleet_report_api_v1_workspaces__workspace_id__reports_fleet_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fleet Report",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/reports/optimization": {
+      "get": {
+        "operationId": "optimization_report_api_v1_workspaces__workspace_id__reports_optimization_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptimizationReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Optimization Report",
+        "tags": [
+          "reports"
         ]
       }
     },
@@ -7195,6 +8167,84 @@
         "summary": "Update Settings",
         "tags": [
           "workspaces"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/usage": {
+      "get": {
+        "description": "Days are UTC: the counters and the providers' quotas reset at midnight UTC.",
+        "operationId": "api_usage_api_v1_workspaces__workspace_id__usage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Usage",
+        "tags": [
+          "reports"
         ]
       }
     },
