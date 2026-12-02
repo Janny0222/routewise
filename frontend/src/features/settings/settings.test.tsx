@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPage'
+import { WorkspaceIndex } from '@/features/workspaces/WorkspaceIndex'
 import { WorkspaceLayout } from '@/features/workspaces/WorkspaceLayout'
 import type { Role } from '@/lib/api/types'
 import { assignableRoles } from '@/lib/permissions'
@@ -16,7 +17,12 @@ const routes = [
   {
     path: '/w/:workspaceId',
     element: <WorkspaceLayout />,
-    children: [{ path: 'overview', element: <Probe label="Overview page" /> }, settingsRoutes],
+    children: [
+      { index: true, element: <WorkspaceIndex /> },
+      { path: 'overview', element: <Probe label="Overview page" /> },
+      { path: 'my-route', element: <Probe label="My route page" /> },
+      settingsRoutes,
+    ],
   },
   { path: '/invitations/:token', element: <AcceptInvitationPage /> },
   { path: '/login', element: <Probe label="Login page" /> },
@@ -194,6 +200,21 @@ describe('AcceptInvitationPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Accept invitation' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe(`/w/${ws.id}/overview`))
+  })
+
+  it('takes a driver who joins straight to My route', async () => {
+    serve('driver')
+    server.use(
+      http.post(apiUrl('/invitations/tok_abc/accept'), () => HttpResponse.json({ ...ws, role: 'driver' })),
+      http.get(apiUrl('/auth/me'), () =>
+        HttpResponse.json(meWith([{ workspace_id: ws.id, workspace_name: ws.name, role: 'driver' }])),
+      ),
+    )
+    const { user, router } = renderRoutes(routes, { initialEntries: ['/invitations/tok_abc'], me: meWith([]) })
+
+    await user.click(await screen.findByRole('button', { name: 'Accept invitation' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/w/${ws.id}/my-route`))
   })
 
   it('explains an email mismatch', async () => {

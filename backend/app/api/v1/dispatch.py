@@ -27,7 +27,7 @@ class ReturnIn(BaseModel):
 
 @router.post("/route-plans/{plan_id}/publish", response_model=PlanOut)
 async def publish(plan_id: UUID, data: PublishIn, ctx: PlanCtx, db: DbDep) -> PlanOut:
-    plan = await route_plans.get_plan(db, ctx, plan_id)
+    plan = await route_plans.get_plan(db, ctx, plan_id, lock=True)
     plan = await dispatch.publish(
         db, ctx, plan, data.plan_date, [(a.vehicle_id, a.driver_id) for a in data.assignments]
     )
@@ -36,7 +36,9 @@ async def publish(plan_id: UUID, data: PublishIn, ctx: PlanCtx, db: DbDep) -> Pl
 
 @router.post("/route-plans/{plan_id}/unpublish", response_model=PlanOut)
 async def unpublish(plan_id: UUID, ctx: PlanCtx, db: DbDep) -> PlanOut:
-    plan = await dispatch.unpublish(db, ctx, await route_plans.get_plan(db, ctx, plan_id))
+    plan = await dispatch.unpublish(
+        db, ctx, await route_plans.get_plan(db, ctx, plan_id, lock=True)
+    )
     return await route_plans.plan_out(db, plan)
 
 

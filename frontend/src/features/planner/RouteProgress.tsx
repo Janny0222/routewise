@@ -1,13 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link } from 'react-router'
+import { NativeSelect } from '@/components/NativeSelect'
 import { Button } from '@/components/ui/button'
 import { FormAlert } from '@/features/auth/FormAlert'
+import { useDrivers } from '@/features/fleet/queries'
 import { workspacePath } from '@/layouts/nav-items'
 import { errorMessage } from '@/lib/api/errors'
 import type { PlanRoute, RoutePlan } from '@/lib/api/types'
 import { planBanner, routeStatusLabels, stopStatusLabels, vehicleColor } from '@/lib/labels'
 import { cn } from '@/lib/utils'
-import { dispatchApi, planKeys } from './api'
+import { dispatchApi, planKeys, routeActions } from './api'
 
 /** A dispatched plan: who drives what, and how far each route has got. */
 export function RouteProgress({
@@ -23,6 +26,21 @@ export function RouteProgress({
 }) {
   const queryClient = useQueryClient()
   const untouched = routes.every((r) => r.status === 'not_started')
+  const drivers = useDrivers(workspaceId)
+  const available = (drivers.data ?? []).filter((d) => d.status === 'available')
+  const refresh = () => queryClient.invalidateQueries({ queryKey: planKeys.results(workspaceId, plan.id) })
+  const assign = useMutation({
+    mutationFn: ({ routeId, driverId }: { routeId: string; driverId: string }) =>
+      routeActions.assign(workspaceId, routeId, driverId),
+    onSettled: refresh,
+  })
+  // Failed deliveries go back to pending from here so they can be planned again.
+  const [returned, setReturned] = useState<string[]>([])
+  const giveBack = useMutation({
+    mutationFn: (deliveryId: string) =>
+      routeActions.returnToPending(workspaceId, deliveryId, 'Returned to pending to plan again'),
+    onSuccess: (_data, deliveryId) => setReturned((ids) => [...ids, deliveryId]),
+  })
   const unpublish = useMutation({
     mutationFn: () => dispatchApi.unpublish(workspaceId, plan.id),
     onSuccess: async () => {
@@ -46,7 +64,25 @@ export function RouteProgress({
               <span className="text-muted-foreground">{routeStatusLabels[r.status]}</span>
             </div>
             <div className="mt-1 flex items-center justify-between gap-2">
-              <span>{r.driver_name ?? 'No driver'}</span>
+              {canPlan && r.status !== 'completed' ? (
+                <NativeSelect
+                  label={`Driver for ${r.vehicle_name}`}
+                  className="h-8 text-xs"
+                  value={r.driver_id ?? ''}
+                  disabled={assign.isPending}
+                  onChange={(e) => e.target.value && assign.mutate({ routeId: r.route_id, driverId: e.target.value })}
+                >
+                  {!r.driver_id && <option value="">No driver</option>}
+                  {r.driver_id && !available.some((d) => d.id === r.driver_id) && (
+                    <option value={r.driver_id}>{r.driver_name ?? 'Unavailable driver'}</option>
+                  )}
+                  {available.map((d) => (
+                    <option key={d.id} value={d.id}>{d.name}</option>
+                  ))}
+                </NativeSelect>
+              ) : (
+                <span>{r.driver_name ?? 'No driver'}</span>
+              )}
               <span className="tabular text-muted-foreground">{`${done} of ${r.stops.length} stops`}</span>
             </div>
             <ol className="mt-1.5 flex flex-wrap gap-1" aria-label={`${r.vehicle_name} stops`}>
@@ -65,6 +101,25 @@ export function RouteProgress({
                 </li>
               ))}
             </ol>
+            {canPlan &&
+              r.stops
+                .filter((s) => s.status === 'failed')
+                .map((s) =>
+                  returned.includes(s.delivery_id) ? (
+                    <p key={s.delivery_id} className="text-muted-foreground mt-1">{`${s.reference} is pending again.`}</p>
+                  ) : (
+                    <Button
+                      key={s.delivery_id}
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0 text-xs"
+                      disabled={giveBack.isPending}
+                      onClick={() => giveBack.mutate(s.delivery_id)}
+                    >
+                      {`Return ${s.reference} to pending`}
+                    </Button>
+                  ),
+                )}
             <Link
               to={workspacePath(workspaceId, `routes/${r.route_id}`)}
               className="text-primary mt-1.5 inline-block font-semibold underline-offset-4 hover:underline"
@@ -75,6 +130,8 @@ export function RouteProgress({
         )
       })}
       {unpublish.isError && <FormAlert>{errorMessage(unpublish.error)}</FormAlert>}
+      {assign.isError && <FormAlert>{errorMessage(assign.error)}</FormAlert>}
+      {giveBack.isError && <FormAlert>{errorMessage(giveBack.error)}</FormAlert>}
       {canPlan && plan.status === 'published' && untouched && (
         <Button variant="outline" size="sm" className="w-full" disabled={unpublish.isPending} onClick={() => unpublish.mutate()}>
           Unpublish

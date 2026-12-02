@@ -221,7 +221,7 @@ async def _finish(
 async def _settle_plan(db: AsyncSession, plan_id: UUID, completed: bool) -> None:
     """A finished run leaves the plan ready (it has results) or back in draft."""
     plan = await db.get(RoutePlan, plan_id)
-    if plan is None:
+    if plan is None or plan.status in DISPATCHED_PLAN_STATUSES:
         return
     if completed:
         plan.status = PlanStatus.READY

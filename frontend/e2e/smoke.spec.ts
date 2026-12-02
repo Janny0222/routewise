@@ -65,8 +65,9 @@ test('invite a driver who signs up from the link and joins', async ({ page, brow
   await register(guest, invitee)
   await expect(guest).toHaveURL(/\/invitations\//)
   await guest.getByRole('button', { name: 'Accept invitation' }).click()
-  await expect(guest).toHaveURL(/\/w\/[0-9a-f-]+\/overview$/)
-  await expect(guest.getByRole('region', { name: 'Workspace' })).toContainText('Driver')
+  // A driver lands on their own route, never on staff pages they can't use.
+  await expect(guest).toHaveURL(/\/w\/[0-9a-f-]+\/my-route$/)
+  await expect(guest.getByText('No route assigned for today')).toBeVisible()
   await context.close()
 
   await page.reload()

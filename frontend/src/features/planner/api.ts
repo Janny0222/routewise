@@ -82,3 +82,10 @@ export const dispatchApi = {
     (await api.post<RoutePlan>(`${plans(ws)}/${id}/publish`, body)).data,
   unpublish: async (ws: string, id: string) => (await api.post<RoutePlan>(`${plans(ws)}/${id}/unpublish`)).data,
 }
+
+export const routeActions = {
+  assign: async (ws: string, routeId: string, driverId: string) =>
+    (await api.post(`/workspaces/${ws}/routes/${routeId}/assign`, { driver_id: driverId })).data,
+  returnToPending: async (ws: string, deliveryId: string, reason: string) =>
+    (await api.post(`/workspaces/${ws}/deliveries/${deliveryId}/return-to-pending`, { reason })).data,
+}

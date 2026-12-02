@@ -35,7 +35,7 @@ async def get_plan(plan_id: UUID, ctx: ReadCtx, db: DbDep) -> PlanOut:
 async def update_plan(
     plan_id: UUID, data: PlanPatch, ctx: PlanCtx, db: DbDep, settings: SettingsDep
 ) -> PlanOut:
-    plan = await route_plans.get_plan(db, ctx, plan_id)
+    plan = await route_plans.get_plan(db, ctx, plan_id, lock=True)
     plan = await route_plans.update_plan(db, ctx, settings, plan, data)
     return await route_plans.plan_out(db, plan)
 

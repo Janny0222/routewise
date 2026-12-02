@@ -150,6 +150,43 @@ describe('Publish', () => {
     expect(screen.queryByText(/Selections changed since this result/)).not.toBeInTheDocument()
   })
 
+  it('reassigns an unfinished route to another driver', async () => {
+    let body: unknown
+    server.use(http.post(apiUrl(`${base}/routes/r-1/assign`), async ({ request }) => {
+      body = await request.json()
+      return HttpResponse.json({ route_id: 'r-1', driver_id: 'd-2' })
+    }))
+    const { user } = setup(
+      plan({ status: 'in_progress', plan_date: '2026-12-02', published_at: '2026-12-02T01:00:00Z' }),
+      { status: 'in_progress', driver: 'Ramon Cruz', stop: 'pending' },
+    )
+
+    const progress = await screen.findByRole('region', { name: 'Route progress' })
+    const pick = within(progress).getByLabelText('Driver for Van 1')
+    expect(pick).toHaveValue('d-1')
+    await user.selectOptions(pick, 'd-2')
+
+    await waitFor(() => expect(body).toEqual({ driver_id: 'd-2' }))
+  })
+
+  it('returns a failed delivery to pending so it can be planned again', async () => {
+    let body: unknown
+    server.use(http.post(apiUrl(`${base}/deliveries/d-a/return-to-pending`), async ({ request }) => {
+      body = await request.json()
+      return HttpResponse.json({ ...a, status: 'pending' })
+    }))
+    const { user } = setup(
+      plan({ status: 'completed', plan_date: '2026-12-02', published_at: '2026-12-02T01:00:00Z' }),
+      { status: 'completed', driver: 'Ramon Cruz', stop: 'failed' },
+    )
+
+    const progress = await screen.findByRole('region', { name: 'Route progress' })
+    expect(within(progress).queryByLabelText('Driver for Van 1')).not.toBeInTheDocument()
+    await user.click(within(progress).getByRole('button', { name: 'Return MS-A to pending' }))
+
+    await waitFor(() => expect(body).toEqual({ reason: 'Returned to pending to plan again' }))
+  })
+
   it('hides unpublish once a route started and shows stop results', async () => {
     setup(
       plan({ status: 'in_progress', plan_date: '2026-12-02', published_at: '2026-12-02T01:00:00Z' }),

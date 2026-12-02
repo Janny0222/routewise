@@ -103,7 +103,9 @@ async def plan_status(client: AsyncClient, d: dict[str, Any]) -> str:
 
 async def test_driver_sees_only_own_routes_for_the_date(d: dict[str, Any]) -> None:
     mine = (await d["ana"].get(url(d, f"/me/routes?date={today()}"))).json()
-    tomorrow = (await d["ana"].get(url(d, f"/me/routes?date={today() + timedelta(days=1)}"))).json()
+    yesterday = (
+        await d["ana"].get(url(d, f"/me/routes?date={today() - timedelta(days=1)}"))
+    ).json()
 
     assert [r["route_id"] for r in mine] == [d["routes"]["Ana"]["route_id"]]
     route = mine[0]
@@ -113,7 +115,7 @@ async def test_driver_sees_only_own_routes_for_the_date(d: dict[str, Any]) -> No
     stop = route["stops"][0]
     assert stop["reference"].startswith("RP-") and stop["status"] == "pending"
     assert {"customer_name", "address", "lat", "lng", "weight_kg", "contact_phone"} <= set(stop)
-    assert tomorrow == []
+    assert yesterday == [], "a plan for today isn't on yesterday's list"
 
 
 async def test_driver_cannot_read_or_touch_another_route_404(d: dict[str, Any]) -> None:
@@ -262,3 +264,43 @@ async def test_results_show_progress(client: AsyncClient, d: dict[str, Any]) -> 
     # The planner draws a dispatched plan's stops from here (they leave the plannable list).
     assert ana["stops"][0]["lat"] == pytest.approx(14.5850, abs=0.2)
     assert isinstance(ana["stops"][0]["lng"], float)
+
+
+# --- final review fixes -------------------------------------------------------------
+
+
+async def test_unfinished_route_from_an_earlier_date_stays_on_my_route(
+    client: AsyncClient, d: dict[str, Any], db_session: AsyncSession
+) -> None:
+    from sqlalchemy import update
+
+    from app.models import RoutePlan
+
+    await db_session.execute(
+        update(RoutePlan)
+        .where(RoutePlan.id == d["plan"])
+        .values(plan_date=today() - timedelta(days=1))
+    )
+    await start(d["ana"], d, d["routes"]["Ana"]["route_id"])
+
+    mine = (await d["ana"].get(url(d, f"/me/routes?date={today()}"))).json()
+    assert [r["route_id"] for r in mine] == [d["routes"]["Ana"]["route_id"]]
+
+    await mark(d["ana"], d, stop_of(d, "Ana"), status="delivered")
+    done = (await d["ana"].get(url(d, f"/me/routes?date={today()}"))).json()
+    assert done == [], "a finished route from yesterday drops off today's list"
+
+
+async def test_a_finishing_job_never_unpublishes_a_plan(
+    client: AsyncClient, d: dict[str, Any], db_session: AsyncSession
+) -> None:
+    from uuid import UUID
+
+    from app.models import RoutePlan
+    from app.services.optimization_jobs import _settle_plan
+
+    await _settle_plan(db_session, UUID(d["plan"]), completed=True)
+    await _settle_plan(db_session, UUID(d["plan"]), completed=False)
+
+    plan = await db_session.get(RoutePlan, UUID(d["plan"]))
+    assert plan is not None and plan.status == "published"

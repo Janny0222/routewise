@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError, conflict, not_found
@@ -266,31 +266,38 @@ async def unpublish(db: AsyncSession, ctx: WorkspaceContext, plan: RoutePlan) ->
 
 
 async def _route_and_plan(
-    db: AsyncSession, ctx: WorkspaceContext, route_id: UUID
+    db: AsyncSession, ctx: WorkspaceContext, route_id: UUID, lock: bool = False
 ) -> tuple[OptimizedRoute, RoutePlan]:
-    """A dispatched route of this workspace and its plan; 404 for anything else."""
-    row = (
-        await db.execute(
-            select(OptimizedRoute, RoutePlan)
-            .join(OptimizationJob, OptimizationJob.id == OptimizedRoute.job_id)
-            .join(RoutePlan, RoutePlan.published_job_id == OptimizationJob.id)
-            .where(
-                OptimizedRoute.id == route_id,
-                OptimizedRoute.workspace_id == ctx.workspace.id,
-                OptimizedRoute.kind == RouteKind.OPTIMIZED,
-                RoutePlan.status.in_(DISPATCHED_PLAN_STATUSES),
-            )
+    """A dispatched route of this workspace and its plan; 404 for anything else.
+
+    ``lock``: the plan row, then the route row (one order everywhere: no deadlocks).
+    """
+    query = (
+        select(OptimizedRoute, RoutePlan)
+        .join(OptimizationJob, OptimizationJob.id == OptimizedRoute.job_id)
+        .join(RoutePlan, RoutePlan.published_job_id == OptimizationJob.id)
+        .where(
+            OptimizedRoute.id == route_id,
+            OptimizedRoute.workspace_id == ctx.workspace.id,
+            OptimizedRoute.kind == RouteKind.OPTIMIZED,
+            RoutePlan.status.in_(DISPATCHED_PLAN_STATUSES),
         )
-    ).first()
+    )
+    if lock:
+        query = query.with_for_update(of=RoutePlan)
+    row = (await db.execute(query)).first()
     if row is None:
         raise not_found("Route")
-    return row[0], row[1]
+    route, plan = row[0], row[1]
+    if lock:
+        await db.refresh(route, with_for_update=True)
+    return route, plan
 
 
 async def assign(
     db: AsyncSession, ctx: WorkspaceContext, route_id: UUID, driver_id: UUID
 ) -> OptimizedRoute:
-    route, plan = await _route_and_plan(db, ctx, route_id)
+    route, plan = await _route_and_plan(db, ctx, route_id, lock=True)
     if route.status == RouteStatus.COMPLETED:
         raise invalid(route.status.value, "A completed route can't be reassigned.")
     driver = await _driver(db, ctx.workspace.id, driver_id)
@@ -347,11 +354,9 @@ async def route_for(
     db: AsyncSession, ctx: WorkspaceContext, route_id: UUID, lock: bool = False
 ) -> tuple[OptimizedRoute, RoutePlan]:
     """A dispatched route the caller may act on. Drivers: only their own (else 404)."""
-    route, plan = await _route_and_plan(db, ctx, route_id)
+    route, plan = await _route_and_plan(db, ctx, route_id, lock=lock)
     if _is_driver(ctx) and route.driver_id not in await _own_driver_ids(db, ctx):
         raise not_found("Route")
-    if lock:
-        await db.refresh(route, with_for_update=True)
     return route, plan
 
 
@@ -417,9 +422,16 @@ async def my_routes(db: AsyncSession, ctx: WorkspaceContext, on: date) -> list[D
                 OptimizedRoute.kind == RouteKind.OPTIMIZED,
                 OptimizedRoute.driver_id.in_(driver_ids),
                 RoutePlan.status.in_(DISPATCHED_PLAN_STATUSES),
-                RoutePlan.plan_date == on,
+                or_(
+                    RoutePlan.plan_date == on,
+                    # A route not finished yesterday is still the driver's job today.
+                    and_(
+                        RoutePlan.plan_date < on,
+                        OptimizedRoute.status != RouteStatus.COMPLETED,
+                    ),
+                ),
             )
-            .order_by(RoutePlan.published_at, OptimizedRoute.seq)
+            .order_by(RoutePlan.plan_date, RoutePlan.published_at, OptimizedRoute.seq)
         )
     ).all()
     return [await route_out(db, route, plan) for route, plan in rows]
@@ -454,13 +466,12 @@ async def set_stop_status(
     note: str | None,
 ) -> DriverRouteOut:
     stop = await db.scalar(
-        select(RouteStop)
-        .where(RouteStop.id == stop_id, RouteStop.workspace_id == ctx.workspace.id)
-        .with_for_update()
+        select(RouteStop).where(RouteStop.id == stop_id, RouteStop.workspace_id == ctx.workspace.id)
     )
     if stop is None:
         raise not_found("Stop")
     route, plan = await route_for(db, ctx, stop.route_id, lock=True)
+    await db.refresh(stop, with_for_update=True)  # re-read under the plan/route locks
     if route.status != RouteStatus.IN_PROGRESS:
         raise invalid(route.status.value, "Start the route before recording stops.")
     if stop.status != StopStatus.PENDING:

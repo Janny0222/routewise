@@ -78,10 +78,8 @@ describe('WorkspaceLayout', () => {
     })
 
     expect(await screen.findByRole('heading', { name: "This workspace isn't available" })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: `Open ${ws.name}` })).toHaveAttribute(
-      'href',
-      `/w/${ws.id}/overview`,
-    )
+    // The workspace index sends each member to their own home (drivers: My route).
+    expect(screen.getByRole('link', { name: `Open ${ws.name}` })).toHaveAttribute('href', `/w/${ws.id}`)
   })
 
   it('marks the current page in the top navigation', async () => {

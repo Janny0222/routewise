@@ -109,10 +109,16 @@ async def check_selection(
 # --- reads -----------------------------------------------------------------------------
 
 
-async def get_plan(db: AsyncSession, ctx: WorkspaceContext, plan_id: UUID) -> RoutePlan:
-    plan = await db.scalar(
-        select(RoutePlan).where(RoutePlan.id == plan_id, RoutePlan.workspace_id == ctx.workspace.id)
+async def get_plan(
+    db: AsyncSession, ctx: WorkspaceContext, plan_id: UUID, lock: bool = False
+) -> RoutePlan:
+    """A plan of this workspace. ``lock`` takes the plan row first: every change to a
+    plan's state (edit, optimize, publish, unpublish, assign, start, stop) does, so
+    they run one at a time per plan (lock order: plan → route → stop)."""
+    query = select(RoutePlan).where(
+        RoutePlan.id == plan_id, RoutePlan.workspace_id == ctx.workspace.id
     )
+    plan = await db.scalar(query.with_for_update() if lock else query)
     if plan is None:
         raise not_found("Route plan")
     return plan

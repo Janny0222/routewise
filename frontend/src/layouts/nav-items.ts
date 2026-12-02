@@ -24,5 +24,7 @@ export function homeSegment(role: Role): string {
   return role === 'driver' ? 'my-route' : 'overview'
 }
 
-export const workspacePath = (workspaceId: string, segment = 'overview') =>
-  `/w/${workspaceId}/${segment}`
+/** A page in a workspace; with no segment, the workspace's index, which sends each
+ * member to their own home (drivers: My route, staff: Overview). */
+export const workspacePath = (workspaceId: string, segment = '') =>
+  segment ? `/w/${workspaceId}/${segment}` : `/w/${workspaceId}`

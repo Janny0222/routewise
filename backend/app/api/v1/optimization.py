@@ -36,7 +36,7 @@ async def optimize(
             "IDEMPOTENCY_KEY_REQUIRED",
             "Send an Idempotency-Key header (1–64 characters) so retries don't run twice.",
         )
-    plan = await route_plans.get_plan(db, ctx, plan_id)
+    plan = await route_plans.get_plan(db, ctx, plan_id, lock=True)
     job = await optimization_jobs.submit(db, ctx, settings, plan, key)
     return route_plans.job_out(job)
 
