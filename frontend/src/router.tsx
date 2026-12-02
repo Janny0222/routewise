@@ -13,12 +13,6 @@ import { RootErrorBoundary, RouteLoading } from './RootErrorBoundary'
 
 const page = (load: () => Promise<{ Component: React.ComponentType }>) => ({ lazy: load })
 
-const comingSoon = (title: string, description: string, phase: string) =>
-  page(async () => {
-    const { ComingSoonPage } = await import('@/features/placeholders/ComingSoonPage')
-    return { Component: () => <ComingSoonPage title={title} description={description} phase={phase} /> }
-  })
-
 const appRoutes: RouteObject[] = [
   {
     element: <RedirectIfAuthed />,
@@ -110,11 +104,7 @@ const appRoutes: RouteObject[] = [
           },
           {
             path: 'reports',
-            ...comingSoon(
-              'Reports',
-              'Distance, fuel and delivery performance from your real route history.',
-              'Reporting',
-            ),
+            ...page(async () => ({ Component: (await import('@/features/reports/ReportsPage')).ReportsPage })),
           },
           {
             path: 'settings',

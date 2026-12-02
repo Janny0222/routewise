@@ -187,3 +187,15 @@
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Chart series (validated: dataviz palette slots 1–3, light and dark steps). */
+.viz-root {
+  --viz-1: #257de0;
+  --viz-2: #f47230;
+  --viz-3: #00b894;
+}
+.dark .viz-root {
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --viz-3: #00a888;
+}
