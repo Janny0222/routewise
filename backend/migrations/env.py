@@ -13,6 +13,7 @@ from dotenv import dotenv_values
 from sqlalchemy import engine_from_config, pool
 
 import app.models  # noqa: F401  (registers all tables on Base.metadata)
+from app.core.config import normalize_database_url
 from app.db.base import Base
 
 config = context.config
@@ -33,7 +34,7 @@ def _database_url() -> str:
     )
     if not url:
         raise RuntimeError("Set DATABASE_URL (or pass -x db_url=...) to run migrations.")
-    return url
+    return normalize_database_url(url)
 
 
 def run_migrations_offline() -> None:
