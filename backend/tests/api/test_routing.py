@@ -4,11 +4,12 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import new_id
 from app.integrations.routing.base import LngLat, RouteGeometry
-from app.models import ApiUsageDaily
+from app.models import ApiUsageDaily, RoutingRouteCache
 from tests.conftest import create_workspace, csrf_headers, make_client, register
 from tests.fakes import FakeRoadRouter
 
@@ -240,3 +241,76 @@ async def test_unroutable_point_is_a_clear_422_not_a_retry_prompt(
     body = response.json()["error"]
     assert body["code"] == "ROUTE_NOT_POSSIBLE"
     assert "try again" not in body["message"].lower()
+
+
+async def preview(client: AsyncClient, s: dict[str, Any], refs: list[str]) -> Any:
+    return await client.post(
+        f"/api/v1/workspaces/{s['ws']}/routing/preview",
+        json={
+            "warehouse_id": s["depot"],
+            "delivery_ids": [s["ids"][r] for r in refs],
+            "return_to_depot": True,
+        },
+        headers=csrf_headers(client),
+    )
+
+
+async def _directions_requests(db: AsyncSession) -> int:
+    rows = (
+        await db.scalars(select(ApiUsageDaily).where(ApiUsageDaily.endpoint == "directions"))
+    ).all()
+    return sum(r.requests for r in rows)
+
+
+async def test_route_cache_hit_skips_provider_and_budget(
+    app: FastAPI, client: AsyncClient, setup: dict[str, Any], db_session: AsyncSession
+) -> None:
+    fake = FakeRoadRouter()
+    app.state.router = fake
+
+    first = await preview(client, setup, ["MS-1", "MS-2"])
+    second = await preview(client, setup, ["MS-1", "MS-2"])
+
+    assert first.status_code == second.status_code == 200
+    assert second.json()["geometry"] == first.json()["geometry"]
+    assert second.json()["estimated"] is False
+    assert fake.route_calls == [4]
+    assert await _directions_requests(db_session) == 1
+
+
+async def test_route_cache_misses_on_different_order(
+    app: FastAPI, client: AsyncClient, setup: dict[str, Any]
+) -> None:
+    fake = FakeRoadRouter()
+    app.state.router = fake
+
+    await preview(client, setup, ["MS-1", "MS-2", "MS-3"])
+    await preview(client, setup, ["MS-1", "MS-3", "MS-2"])
+
+    assert fake.route_calls == [5, 5]
+
+
+async def test_route_cache_expired_refetches(
+    app: FastAPI, client: AsyncClient, setup: dict[str, Any], db_session: AsyncSession
+) -> None:
+    fake = FakeRoadRouter()
+    app.state.router = fake
+    await preview(client, setup, ["MS-1"])
+    await db_session.execute(
+        update(RoutingRouteCache).values(expires_at=datetime(2000, 1, 1, tzinfo=UTC))
+    )
+    await db_session.commit()
+
+    await preview(client, setup, ["MS-1"])
+
+    assert fake.route_calls == [3, 3]
+    row = await db_session.scalar(select(RoutingRouteCache))
+    assert row is not None and row.expires_at > datetime.now(UTC)
+
+
+async def test_estimate_router_never_cached(
+    client: AsyncClient, setup: dict[str, Any], db_session: AsyncSession
+) -> None:
+    await preview(client, setup, ["MS-1", "MS-2"])
+
+    assert await db_session.scalar(select(func.count()).select_from(RoutingRouteCache)) == 0

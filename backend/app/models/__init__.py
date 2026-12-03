@@ -3,7 +3,7 @@
 from app.models.activity import ActivityLog
 from app.models.delivery import Delivery, DeliveryStatusHistory
 from app.models.fleet import Driver, Vehicle, Warehouse
-from app.models.geo import ApiUsageDaily, GeocodingCache, RoutingPairCache
+from app.models.geo import ApiUsageDaily, GeocodingCache, RoutingPairCache, RoutingRouteCache
 from app.models.notification import Notification
 from app.models.planning import (
     OptimizationJob,
@@ -39,6 +39,7 @@ __all__ = [
     "RoutePlanVehicle",
     "RouteStop",
     "RoutingPairCache",
+    "RoutingRouteCache",
     "UnassignedDelivery",
     "User",
     "Vehicle",

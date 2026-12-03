@@ -5,6 +5,7 @@ matrix: size limit → per-pair cache → budgets → provider (one retry if tra
 because they make no external calls; their results stay flagged as estimates.
 """
 
+import hashlib
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -23,7 +24,7 @@ from app.integrations.routing.base import (
     RoutingError,
     RoutingProvider,
 )
-from app.models import RoutingPairCache
+from app.models import RoutingPairCache, RoutingRouteCache
 from app.services import usage
 
 log = structlog.get_logger(__name__)
@@ -222,9 +223,60 @@ class RoutingGateway:
             )
         if self.provider.estimated:
             return await self.provider.route(waypoints)
+        key = hashlib.sha256("|".join(p.key() for p in waypoints).encode()).hexdigest()
+        cached = await self._cached_route(key)
+        if cached is not None:
+            await usage.record(
+                self.db, workspace_id, self.provider.name, "directions", cache_hits=1
+            )
+            await self.db.commit()
+            return cached
         await self._check_budget(workspace_id, "directions")
         result: RouteGeometry = await self._call(
             workspace_id, "directions", lambda: self.provider.route(waypoints)
         )
+        await self._store_route(key, result)
         await self.db.commit()
         return result
+
+    async def _cached_route(self, key: str) -> RouteGeometry | None:
+        if not self.settings.routing_cache_enabled:
+            return None
+        row = await self.db.get(
+            RoutingRouteCache, (self.provider.name, self.settings.ors_profile, key)
+        )
+        if row is None or row.expires_at <= datetime.now(UTC):
+            return None
+        return RouteGeometry(
+            coordinates=[(c[0], c[1]) for c in row.coordinates],
+            distance_m=row.distance_m,
+            duration_s=row.duration_s,
+            estimated=False,
+            leg_distances_m=list(row.leg_distances_m),
+            leg_durations_s=list(row.leg_durations_s),
+        )
+
+    async def _store_route(self, key: str, route: RouteGeometry) -> None:
+        if not self.settings.routing_cache_enabled or route.estimated:
+            return
+        now = datetime.now(UTC)
+        values = {
+            "distance_m": route.distance_m,
+            "duration_s": route.duration_s,
+            "coordinates": [list(c) for c in route.coordinates],
+            "leg_distances_m": route.leg_distances_m,
+            "leg_durations_s": route.leg_durations_s,
+            "fetched_at": now,
+            "expires_at": now + timedelta(days=self.settings.routing_cache_days),
+        }
+        stmt = insert(RoutingRouteCache).values(
+            provider=self.provider.name,
+            profile=self.settings.ors_profile,
+            waypoints_key=key,
+            **values,
+        )
+        await self.db.execute(
+            stmt.on_conflict_do_update(
+                index_elements=["provider", "profile", "waypoints_key"], set_=values
+            )
+        )

@@ -66,3 +66,22 @@ class RoutingPairCache(Base):
     duration_s: Mapped[int | None] = mapped_column(Integer)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class RoutingRouteCache(Base):
+    """A road route for one exact waypoint sequence (directions). Same stops in another
+    order are a different route, so the key is the ordered sequence."""
+
+    __tablename__ = "routing_route_cache"
+
+    provider: Mapped[str] = mapped_column(String(32), primary_key=True)
+    profile: Mapped[str] = mapped_column(String(32), primary_key=True)
+    #: sha256 of the ordered waypoint keys.
+    waypoints_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    distance_m: Mapped[int] = mapped_column(Integer, nullable=False)
+    duration_s: Mapped[int] = mapped_column(Integer, nullable=False)
+    coordinates: Mapped[list[list[float]]] = mapped_column(JSONB, nullable=False)
+    leg_distances_m: Mapped[list[int]] = mapped_column(JSONB, nullable=False)
+    leg_durations_s: Mapped[list[int]] = mapped_column(JSONB, nullable=False)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
