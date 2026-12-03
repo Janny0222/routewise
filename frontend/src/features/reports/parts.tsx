@@ -77,13 +77,13 @@ export function BarTable({
               {labels[r.key] ?? r.key}
             </th>
             <td className="py-1.5">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 font-mono tabular-nums">
                 <div
                   aria-hidden="true"
                   className="h-2.5 rounded-r-sm"
                   style={{ width: `${(r.count / max) * 100}%`, minWidth: 4, background: 'var(--viz-1)' }}
                 />
-                <span className="font-mono tabular-nums">{r.count}</span>
+                {r.count}
               </div>
             </td>
           </tr>

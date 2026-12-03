@@ -41,14 +41,14 @@ function Meter({ row }: { row: UsageToday }) {
           {row.workspace_used} of {row.workspace_budget} today
         </span>
       </div>
-      <div
-        role="meter"
+      <meter
+        className="sr-only"
         aria-label={`${label} used today`}
-        aria-valuemin={0}
-        aria-valuemax={row.workspace_budget}
-        aria-valuenow={row.workspace_used}
-        className="bg-muted h-2 overflow-hidden rounded-full"
-      >
+        min={0}
+        max={row.workspace_budget}
+        value={row.workspace_used}
+      />
+      <div aria-hidden="true" className="bg-muted h-2 overflow-hidden rounded-full">
         <div
           className={cn(
             'h-full rounded-full',
