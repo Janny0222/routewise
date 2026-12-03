@@ -17,7 +17,8 @@
 - One error envelope everywhere: `{"error": {"code", "message", "details", "request_id"}}`
 - Route optimization: saved route plans, background jobs with live progress and Cancel, per-vehicle road routes, an Unassigned list with reasons, Before ⇄ After comparison and estimated costs
 - Reports (deliveries, fleet, optimization), provider usage against daily budgets, and in-app notifications
-- 309 backend tests and 155 frontend unit/component tests, plus 11 Playwright end-to-end runs against the real stack
+- Free-tier deployment: Cloudflare Pages (with a same-origin `/api` proxy Function), Render and Neon — see [docs/deploy.md](docs/deploy.md)
+- 314 backend tests and 160 frontend unit/component tests, plus 11 Playwright end-to-end runs against the real stack
 
 ## Run it locally
 
@@ -191,4 +192,4 @@ docs/
 
 ## Free-tier notes
 
-Designed for zero-cost hosting (Cloudflare Pages, Render free, Neon free). For Neon, use the **pooled** connection string with `postgresql+psycopg://` and set `DB_DISABLE_PREPARED=true`. Email is not sent in the MVP: in development, reset and invitation links print to the console.
+Designed for zero-cost hosting (Cloudflare Pages, Render free, Neon free); step-by-step setup is in [docs/deploy.md](docs/deploy.md). For Neon, paste the **direct** connection string as Neon shows it — `postgresql://` is upgraded to the psycopg driver automatically. (If you use the pooled endpoint instead, also set `DB_DISABLE_PREPARED=true`.) Email is not sent in the MVP: in development, reset and invitation links print to the console.

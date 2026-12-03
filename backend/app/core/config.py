@@ -8,8 +8,18 @@ config fails fast instead of failing on the first request.
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def normalize_database_url(url: str) -> str:
+    """Accept the plain URL Neon shows (`postgresql://…?sslmode=require`) and pin the
+    psycopg 3 driver, so a pasted connection string works as is."""
+    url = url.strip()
+    for prefix in ("postgresql://", "postgres://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix) :]
+    return url
 
 
 class Settings(BaseSettings):
@@ -88,6 +98,11 @@ class Settings(BaseSettings):
     enable_docs: bool = True
     log_level: str = "INFO"
     log_json: bool = False
+
+    @field_validator("database_url")
+    @classmethod
+    def _driver(cls, value: str) -> str:
+        return normalize_database_url(value)
 
     @property
     def is_development(self) -> bool:

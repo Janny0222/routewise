@@ -1,0 +1,45 @@
+# Render Blueprint — the RouteWise API (FastAPI + the OR-Tools worker it starts as a
+# child process). Free plan: 512 MB, sleeps after 15 idle minutes, wakes on the next
+# request (~1 minute). Queued optimization jobs resume after a wake (job leases).
+# Setup steps: docs/deploy.md.
+services:
+  - type: web
+    name: routewise-api
+    runtime: docker
+    plan: free
+    region: singapore # same region as the Neon database
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /healthz
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - key: ENV
+        value: production
+      # Neon connection string, pasted as Neon shows it (direct, not "-pooler").
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # Copy this value into the Cloudflare Pages project as PROXY_SECRET.
+      - key: PROXY_SECRET
+        generateValue: true
+      - key: TRUST_PROXY
+        value: "true"
+      # https://<your-project>.pages.dev — used in invitation links.
+      - key: FRONTEND_URL
+        sync: false
+      - key: ROUTER
+        value: ors
+      # Your openrouteservice key. Set it here only; it never reaches the browser.
+      - key: ORS_API_KEY
+        sync: false
+      - key: DB_POOL_SIZE
+        value: "3"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: ENABLE_DOCS
+        value: "false"
+      - key: LOG_JSON
+        value: "true"
