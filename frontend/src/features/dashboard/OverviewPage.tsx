@@ -1,11 +1,11 @@
 import { ArrowRight, Check, Users } from 'lucide-react'
 import { Link } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge } from '@/components/ui/badge'
 import { useMe } from '@/features/auth/queries'
 import { useCurrentWorkspace } from '@/features/workspaces/context'
 import { workspacePath } from '@/layouts/nav-items'
-import { canManageMembers, roleLabels } from '@/lib/permissions'
+import { canManageMembers, canReadReports, roleLabels } from '@/lib/permissions'
+import { LastWeek } from './LastWeek'
 import { cn } from '@/lib/utils'
 
 function greeting(timeZone: string, now = new Date()): string {
@@ -54,7 +54,11 @@ export function OverviewPage() {
       detail: 'Upload a CSV; addresses are checked and placed on the map.',
       to: workspacePath(workspace.id, 'deliveries'),
     },
-    { title: 'Plan your first route', detail: 'RouteWise assigns stops to vehicles and orders them.' },
+    {
+      title: 'Plan your first route',
+      detail: 'RouteWise assigns stops to vehicles and orders them.',
+      to: workspacePath(workspace.id, 'planner'),
+    },
   ]
 
   return (
@@ -78,8 +82,7 @@ export function OverviewPage() {
               Get {workspace.name} ready to route
             </h2>
             <p className="text-muted-foreground mt-1 max-w-prose text-sm">
-              Set up your depots, fleet and deliveries now; route planning arrives in the next update. The path from an empty workspace to
-              your first optimized plan.
+              The path from an empty workspace to your first optimized, published plan.
             </p>
             <ol aria-label="Setup steps" className="mt-6 grid gap-2">
               {steps.map((step, index) => (
@@ -111,11 +114,6 @@ export function OverviewPage() {
                       </Link>
                     ) : (
                       <span className="font-semibold">{step.title}</span>
-                    )}
-                    {!step.to && (
-                      <Badge variant="outline" className="text-muted-foreground">
-                        Coming soon
-                      </Badge>
                     )}
                     </div>
                     <p className="text-muted-foreground mt-0.5 text-sm">{step.detail}</p>
@@ -154,36 +152,9 @@ export function OverviewPage() {
             </Link>
           </section>
 
-          <section aria-labelledby="today-heading" className="bg-card rounded-2xl border p-6">
-            <h2 id="today-heading" className="text-muted-foreground text-sm font-semibold">
-              Today's routes
-            </h2>
-            <EmptyRoutesIllustration />
-            <p className="font-semibold">No routes planned yet</p>
-            <p className="text-muted-foreground mt-1 text-sm">
-              Published route plans for today will appear here with their distance and stops.
-            </p>
-          </section>
+          {canReadReports(workspace.role) && <LastWeek workspace={workspace} />}
         </div>
       </div>
     </>
-  )
-}
-
-function EmptyRoutesIllustration() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 240 90" className="my-4 h-20 w-full">
-      <path
-        d="M20 70 C70 70 70 25 120 25 S170 60 220 30"
-        fill="none"
-        className="stroke-border"
-        strokeWidth="4"
-        strokeDasharray="2 9"
-        strokeLinecap="round"
-      />
-      <circle cx="20" cy="70" r="8" className="fill-navy" />
-      <circle cx="120" cy="25" r="6" className="fill-muted stroke-border" strokeWidth="2" />
-      <circle cx="220" cy="30" r="6" className="fill-muted stroke-border" strokeWidth="2" />
-    </svg>
   )
 }

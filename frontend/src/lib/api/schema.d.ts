@@ -511,6 +511,60 @@ export interface paths {
         patch: operations["change_member_role_api_v1_workspaces__workspace_id__members__user_id__patch"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Notifications
+         * @description The caller's latest 50 notifications in this workspace, newest first.
+         */
+        get: operations["list_notifications_api_v1_workspaces__workspace_id__notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read All */
+        post: operations["read_all_api_v1_workspaces__workspace_id__notifications_read_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/notifications/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read One */
+        post: operations["read_one_api_v1_workspaces__workspace_id__notifications__notification_id__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/optimization-jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -539,6 +593,57 @@ export interface paths {
         put?: never;
         /** Cancel Job */
         post: operations["cancel_job_api_v1_workspaces__workspace_id__optimization_jobs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/reports/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deliveries Report */
+        get: operations["deliveries_report_api_v1_workspaces__workspace_id__reports_deliveries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/reports/fleet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fleet Report */
+        get: operations["fleet_report_api_v1_workspaces__workspace_id__reports_fleet_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/reports/optimization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Optimization Report */
+        get: operations["optimization_report_api_v1_workspaces__workspace_id__reports_optimization_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -772,6 +877,26 @@ export interface paths {
         patch: operations["update_settings_api_v1_workspaces__workspace_id__settings_patch"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Api Usage
+         * @description Days are UTC: the counters and the providers' quotas reset at midnight UTC.
+         */
+        get: operations["api_usage_api_v1_workspaces__workspace_id__usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/vehicles": {
         parameters: {
             query?: never;
@@ -979,6 +1104,13 @@ export interface components {
             like_for_like: boolean;
             served: components["schemas"]["Triple"];
         };
+        /** Count */
+        Count: {
+            /** Count */
+            count: number;
+            /** Key */
+            key: string;
+        };
         /** CsvImportOut */
         CsvImportOut: {
             /** Created */
@@ -1009,6 +1141,41 @@ export interface components {
             values: {
                 [key: string]: string;
             };
+        };
+        /** DeliveriesReport */
+        DeliveriesReport: {
+            /** By Day */
+            by_day: components["schemas"]["DeliveryDay"][];
+            /** Completion Rate */
+            completion_rate: number | null;
+            /** Failure Reasons */
+            failure_reasons: components["schemas"]["Count"][];
+            /**
+             * From
+             * Format: date
+             */
+            from: string;
+            on_time: components["schemas"]["OnTime"];
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
+            totals: components["schemas"]["DeliveryTotals"];
+        };
+        /** DeliveryDay */
+        DeliveryDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Delivered */
+            delivered: number;
+            /** Failed */
+            failed: number;
+            /** Pending */
+            pending: number;
         };
         /** DeliveryIn */
         DeliveryIn: {
@@ -1110,6 +1277,17 @@ export interface components {
             };
             /** Total */
             total: number;
+        };
+        /** DeliveryTotals */
+        DeliveryTotals: {
+            /** Delivered */
+            delivered: number;
+            /** Failed */
+            failed: number;
+            /** Pending */
+            pending: number;
+            /** Stops */
+            stops: number;
         };
         /** DeliveryUpdate */
         DeliveryUpdate: {
@@ -1302,6 +1480,43 @@ export interface components {
          * @enum {string}
          */
         FailureReason: "customer_absent" | "address_issue" | "refused" | "damaged" | "other";
+        /** FleetReport */
+        FleetReport: {
+            /**
+             * From
+             * Format: date
+             */
+            from: string;
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
+            totals: components["schemas"]["FleetRow"];
+            /** Vehicles */
+            vehicles: components["schemas"]["FleetRow"][];
+        };
+        /** FleetRow */
+        FleetRow: {
+            /** Avg Load Pct */
+            avg_load_pct: number | null;
+            /** Completed Routes */
+            completed_routes: number;
+            /** Estimated Cost Centavos */
+            estimated_cost_centavos: number;
+            /** Name */
+            name: string;
+            /** Planned Distance M */
+            planned_distance_m: number;
+            /** Planned Duration S */
+            planned_duration_s: number;
+            /** Routes */
+            routes: number;
+            /** Stops */
+            stops: number;
+            /** Vehicle Id */
+            vehicle_id: string | null;
+        };
         /** ForgotPasswordIn */
         ForgotPasswordIn: {
             /**
@@ -1521,12 +1736,74 @@ export interface components {
             /** Workspace Name */
             workspace_name: string;
         };
+        /** NotificationListOut */
+        NotificationListOut: {
+            /** Items */
+            items: components["schemas"]["NotificationOut"][];
+            /** Unread Count */
+            unread_count: number;
+        };
+        /** NotificationOut */
+        NotificationOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Read At */
+            read_at: string | null;
+            type: components["schemas"]["NotificationType"];
+        };
+        /**
+         * NotificationType
+         * @enum {string}
+         */
+        NotificationType: "route_assigned" | "route_unassigned" | "optimization_completed" | "optimization_failed" | "stop_failed" | "route_completed";
         /**
          * Objective
          * @description What "best" means for an optimization run (Phase 7b).
          * @enum {string}
          */
         Objective: "distance" | "time" | "vehicles" | "balance" | "cost";
+        /** OnTime */
+        OnTime: {
+            /** On Time */
+            on_time: number;
+            /** With Window */
+            with_window: number;
+        };
+        /** OptimizationReport */
+        OptimizationReport: {
+            /** Avg Solve Ms */
+            avg_solve_ms: number | null;
+            /** Failure Codes */
+            failure_codes: components["schemas"]["Count"][];
+            /**
+             * From
+             * Format: date
+             */
+            from: string;
+            /** Objectives */
+            objectives: components["schemas"]["Count"][];
+            runs: components["schemas"]["Runs"];
+            savings: components["schemas"]["Savings"];
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
+            /** Unassigned Reasons */
+            unassigned_reasons: components["schemas"]["Count"][];
+        };
         /** Page[DeliveryOut] */
         Page_DeliveryOut_: {
             /** Items */
@@ -1674,6 +1951,11 @@ export interface components {
             /** Plan Date */
             plan_date?: string | null;
         };
+        /** ReadAllOut */
+        ReadAllOut: {
+            /** Updated */
+            updated: number;
+        };
         /** RegisterIn */
         RegisterIn: {
             /**
@@ -1795,6 +2077,30 @@ export interface components {
          * @enum {string}
          */
         RouteStatus: "not_started" | "in_progress" | "completed";
+        /** Runs */
+        Runs: {
+            /** Cancelled */
+            cancelled: number;
+            /** Completed */
+            completed: number;
+            /** Failed */
+            failed: number;
+            /** Total */
+            total: number;
+        };
+        /** Savings */
+        Savings: {
+            /** Compared Runs */
+            compared_runs: number;
+            /** Cost Centavos */
+            cost_centavos: number;
+            /** Distance M */
+            distance_m: number;
+            /** Duration S */
+            duration_s: number;
+            /** Skipped Runs */
+            skipped_runs: number;
+        };
         /** StatusHistoryOut */
         StatusHistoryOut: {
             /**
@@ -1917,6 +2223,63 @@ export interface components {
             reason_code: string;
             /** Reference */
             reference: string;
+        };
+        /** UsageDay */
+        UsageDay: {
+            /** Cache Hits */
+            cache_hits: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Endpoint */
+            endpoint: string;
+            /** Errors */
+            errors: number;
+            /** Provider */
+            provider: string;
+            /** Rate Limited */
+            rate_limited: number;
+            /** Requests */
+            requests: number;
+        };
+        /** UsageOut */
+        UsageOut: {
+            /** Days */
+            days: components["schemas"]["UsageDay"][];
+            /**
+             * From
+             * Format: date
+             */
+            from: string;
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
+            /** Today */
+            today: components["schemas"]["UsageToday"][];
+        };
+        /** UsageToday */
+        UsageToday: {
+            /** Endpoint */
+            endpoint: string;
+            /** Global Budget */
+            global_budget: number;
+            /** Global Used */
+            global_used: number;
+            /** Provider */
+            provider: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "warning" | "exhausted";
+            /** Workspace Budget */
+            workspace_budget: number;
+            /** Workspace Used */
+            workspace_used: number;
         };
         /** UserOut */
         UserOut: {
@@ -3483,6 +3846,102 @@ export interface operations {
             };
         };
     };
+    list_notifications_api_v1_workspaces__workspace_id__notifications_get: {
+        parameters: {
+            query?: {
+                unread?: boolean;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_all_api_v1_workspaces__workspace_id__notifications_read_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadAllOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_one_api_v1_workspaces__workspace_id__notifications__notification_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_job_api_v1_workspaces__workspace_id__optimization_jobs__job_id__get: {
         parameters: {
             query?: never;
@@ -3534,6 +3993,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deliveries_report_api_v1_workspaces__workspace_id__reports_deliveries_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveriesReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fleet_report_api_v1_workspaces__workspace_id__reports_fleet_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    optimization_report_api_v1_workspaces__workspace_id__reports_optimization_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptimizationReport"];
                 };
             };
             /** @description Validation Error */
@@ -4076,6 +4637,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_usage_api_v1_workspaces__workspace_id__usage_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageOut"];
                 };
             };
             /** @description Validation Error */

@@ -6,6 +6,7 @@ import type { Workspace } from '@/lib/api/types'
 import { cn } from '@/lib/utils'
 import { useUiStore } from '@/stores/ui'
 import { homeSegment, navItemsFor, workspacePath } from './nav-items'
+import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { ThemeToggle } from './ThemeToggle'
 import { UserMenu } from './UserMenu'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
@@ -45,7 +46,7 @@ export function TopNav({ workspace }: { workspace: Workspace }) {
         <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
           <Button
             variant="outline"
-            className="text-muted-foreground hidden h-9 w-52 justify-start gap-2 px-3 font-normal lg:flex"
+            className="text-muted-foreground hidden h-9 w-52 justify-start gap-2 px-3 font-normal xl:flex"
             onClick={() => openCommand(true)}
           >
             <Search aria-hidden="true" className="size-4" />
@@ -57,12 +58,13 @@ export function TopNav({ workspace }: { workspace: Workspace }) {
           <Button
             variant="ghost"
             size="icon"
-            className="lg:hidden"
+            className="xl:hidden"
             aria-label="Search or jump to"
             onClick={() => openCommand(true)}
           >
             <Search aria-hidden="true" />
           </Button>
+          <NotificationBell workspaceId={workspace.id} />
           <ThemeToggle />
           <UserMenu workspaceId={workspace.id} />
         </div>

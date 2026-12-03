@@ -4,6 +4,7 @@ from app.models.activity import ActivityLog
 from app.models.delivery import Delivery, DeliveryStatusHistory
 from app.models.fleet import Driver, Vehicle, Warehouse
 from app.models.geo import ApiUsageDaily, GeocodingCache, RoutingPairCache
+from app.models.notification import Notification
 from app.models.planning import (
     OptimizationJob,
     OptimizedRoute,
@@ -28,6 +29,7 @@ __all__ = [
     "DeliveryStatusHistory",
     "Driver",
     "GeocodingCache",
+    "Notification",
     "OptimizationJob",
     "OptimizedRoute",
     "PasswordResetToken",
