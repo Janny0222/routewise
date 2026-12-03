@@ -17,7 +17,7 @@
 - One error envelope everywhere: `{"error": {"code", "message", "details", "request_id"}}`
 - Route optimization: saved route plans, background jobs with live progress and Cancel, per-vehicle road routes, an Unassigned list with reasons, Before ⇄ After comparison and estimated costs
 - Reports (deliveries, fleet, optimization), provider usage against daily budgets, and in-app notifications
-- 309 backend tests and 154 frontend unit/component tests, plus 11 Playwright end-to-end runs against the real stack
+- 309 backend tests and 155 frontend unit/component tests, plus 11 Playwright end-to-end runs against the real stack
 
 ## Run it locally
 
