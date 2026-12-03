@@ -42,12 +42,14 @@ class UserOut(ORMModel):
     email: str
     full_name: str
     created_at: datetime
+    is_guest: bool = False
 
 
 class MembershipOut(BaseModel):
     workspace_id: UUID
     workspace_name: str
     role: Role
+    demo_expires_at: datetime | None = None
 
 
 class MeOut(BaseModel):

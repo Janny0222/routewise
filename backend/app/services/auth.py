@@ -28,6 +28,14 @@ from app.repositories import users as user_repo
 from app.schemas.auth import LoginIn, RegisterIn, ResetPasswordIn
 from app.services.mail import Mail, MailProvider
 
+#: Stored for demo guests: no real hash can equal it, and the verifier refuses it
+#: without hashing, so a guest can never sign in with a password.
+UNUSABLE_PASSWORD = "!guest"  # noqa: S105 (a marker, not a credential)
+
+
+def guest_email(user_id: UUID) -> str:
+    return f"guest-{user_id}@demo.routewise.invalid"
+
 
 def _invalid_credentials() -> AppError:
     return AppError(401, "INVALID_CREDENTIALS", "Email or password is incorrect.")
@@ -62,6 +70,15 @@ async def _issue_session(
     return tokens, refresh
 
 
+async def issue_session(
+    db: AsyncSession, user: User, settings: Settings, user_agent: str | None = None
+) -> SessionTokens:
+    """A fresh session (new refresh family) for a user signed in without a password —
+    the demo start and the demo's switch between owner and driver. Caller commits."""
+    tokens, _ = await _issue_session(db, user, settings, user_agent=user_agent)
+    return tokens
+
+
 async def register(
     db: AsyncSession, data: RegisterIn, settings: Settings, user_agent: str | None
 ) -> tuple[User, SessionTokens]:
@@ -90,6 +107,9 @@ async def login(
 ) -> tuple[User, SessionTokens]:
     user = await user_repo.get_by_email(db, data.email)
     if user is None:
+        await verify_dummy_async()
+        raise _invalid_credentials()
+    if user.is_guest or user.password_hash == UNUSABLE_PASSWORD:
         await verify_dummy_async()
         raise _invalid_credentials()
     if not await verify_password_async(data.password, user.password_hash):
@@ -165,7 +185,7 @@ async def request_password_reset(
     """Always succeeds from the caller's view, so it can't be used to discover
     which emails have accounts."""
     user = await user_repo.get_by_email(db, email)
-    if user is None:
+    if user is None or user.is_guest:
         return
     now = _now()
     # Only the newest link works.

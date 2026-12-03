@@ -35,7 +35,12 @@ async def _me(db: DbDep, user: UserOut) -> MeOut:
     return MeOut(
         user=user,
         memberships=[
-            MembershipOut(workspace_id=ws.id, workspace_name=ws.name, role=role)
+            MembershipOut(
+                workspace_id=ws.id,
+                workspace_name=ws.name,
+                role=role,
+                demo_expires_at=ws.demo_expires_at,
+            )
             for ws, role in memberships
         ],
     )

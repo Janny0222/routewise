@@ -2118,6 +2118,18 @@
       },
       "MembershipOut": {
         "properties": {
+          "demo_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demo Expires At"
+          },
           "role": {
             "$ref": "#/components/schemas/Role"
           },
@@ -3750,6 +3762,11 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "is_guest": {
+            "default": false,
+            "title": "Is Guest",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4586,6 +4603,18 @@
           "currency": {
             "title": "Currency",
             "type": "string"
+          },
+          "demo_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demo Expires At"
           },
           "distance_unit": {
             "title": "Distance Unit",

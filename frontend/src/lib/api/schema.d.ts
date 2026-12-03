@@ -1727,6 +1727,8 @@ export interface components {
         };
         /** MembershipOut */
         MembershipOut: {
+            /** Demo Expires At */
+            demo_expires_at?: string | null;
             role: components["schemas"]["Role"];
             /**
              * Workspace Id
@@ -2297,6 +2299,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Is Guest
+             * @default false
+             */
+            is_guest?: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -2505,6 +2512,8 @@ export interface components {
             created_at: string;
             /** Currency */
             currency: string;
+            /** Demo Expires At */
+            demo_expires_at?: string | null;
             /** Distance Unit */
             distance_unit: string;
             /**
