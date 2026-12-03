@@ -95,6 +95,9 @@ class Settings(BaseSettings):
     routing_cache_enabled: bool = True
     routing_cache_days: int = Field(default=30, ge=1, le=365)
 
+    # One-click demo (Phase 8): sandboxes cloned from a MetroSwift template.
+    demo_enabled: bool = True
+
     enable_docs: bool = True
     log_level: str = "INFO"
     log_json: bool = False

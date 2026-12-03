@@ -322,6 +322,42 @@ async def run_one_job(
             return None
         job_id, attempts = job.id, job.attempts
     log.info("optimization.claimed", job_id=str(job_id))
+    await _run_claimed(sessions, router, settings, job_id, attempts)
+    return job_id
+
+
+async def run_job_now(
+    sessions: SessionFactory, router: RoutingProvider, settings: Settings, job_id: UUID
+) -> JobStatus:
+    """Process one specific job right now, without going through the shared queue
+    (the demo template builder: a visitor's Optimize never waits behind it).
+    Returns the job's final status."""
+    async with sessions() as db:
+        job = await db.get(OptimizationJob, job_id)
+        if job is None:
+            raise RuntimeError(f"job {job_id} disappeared")
+        job.status = JobStatus.PROCESSING
+        job.attempts += 1
+        job.started_at = job.started_at or _now()
+        job.lease_expires_at = _now() + timedelta(seconds=settings.job_lease_s)
+        attempts = job.attempts
+        await db.commit()
+    await _run_claimed(sessions, router, settings, job_id, attempts)
+    async with sessions() as db:
+        done = await db.get(OptimizationJob, job_id)
+        if done is None:
+            raise RuntimeError(f"job {job_id} disappeared")
+        await db.refresh(done)
+        return done.status
+
+
+async def _run_claimed(
+    sessions: SessionFactory,
+    router: RoutingProvider,
+    settings: Settings,
+    job_id: UUID,
+    attempts: int,
+) -> None:
     try:
         await _process(sessions, router, settings, job_id)
     except _LeaseLost:
@@ -336,7 +372,6 @@ async def run_one_job(
                     await _end(db, crashed, attempts, JobStatus.FAILED, "INTERNAL_ERROR")
                 except _LeaseLost:
                     pass  # another worker owns it now
-    return job_id
 
 
 async def _heartbeat(
