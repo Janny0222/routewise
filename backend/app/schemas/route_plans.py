@@ -71,6 +71,8 @@ class PlanOut(BaseModel):
     published_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    #: Some outcomes on this plan's published routes were generated for the demo.
+    sample: bool = False
 
 
 class Assignment(BaseModel):

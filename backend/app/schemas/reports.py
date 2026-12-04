@@ -44,6 +44,8 @@ class DeliveriesReport(_Ranged):
     on_time: OnTime
     by_day: list[DeliveryDay]
     failure_reasons: list[Count]
+    #: Some counted outcomes were generated for the demo (stop source = sample).
+    includes_sample: bool = False
 
 
 class FleetRow(BaseModel):

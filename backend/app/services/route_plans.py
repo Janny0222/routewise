@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -22,6 +22,7 @@ from app.domain import (
     JobStatus,
     PlanStatus,
     RouteKind,
+    StopSource,
     VehicleStatus,
 )
 from app.models import (
@@ -167,6 +168,16 @@ async def plan_out(db: AsyncSession, plan: RoutePlan) -> PlanOut:
         )
     )
     active = next((j for j in jobs if j.status in ACTIVE_JOB_STATUSES), None)
+    sample = plan.published_job_id is not None and bool(
+        await db.scalar(
+            select(
+                exists()
+                .where(RouteStop.route_id == OptimizedRoute.id)
+                .where(OptimizedRoute.job_id == plan.published_job_id)
+                .where(RouteStop.source == StopSource.SAMPLE)
+            )
+        )
+    )
     last = next((j for j in jobs if j.status not in ACTIVE_JOB_STATUSES), None)
     return PlanOut(
         id=plan.id,
@@ -183,6 +194,7 @@ async def plan_out(db: AsyncSession, plan: RoutePlan) -> PlanOut:
         published_at=plan.published_at,
         created_at=plan.created_at,
         updated_at=plan.updated_at,
+        sample=sample,
     )
 
 

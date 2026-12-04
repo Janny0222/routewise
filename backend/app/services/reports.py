@@ -21,6 +21,7 @@ from app.domain import (
     JobStatus,
     RouteKind,
     RouteStatus,
+    StopSource,
     StopStatus,
 )
 from app.models import (
@@ -110,14 +111,16 @@ async def deliveries(
             func.count().filter(pending),
             func.count().filter(delivered, has_window),
             func.count().filter(delivered, has_window, on_time),
+            func.count().filter(RouteStop.source == StopSource.SAMPLE),
         ).group_by(RoutePlan.plan_date)
     )
     days: dict[date, tuple[int, int, int]] = {}
-    with_window = timely = 0
-    for day, d, f, p, w, t in per_day:
+    with_window = timely = sample = 0
+    for day, d, f, p, w, t, s in per_day:
         days[day] = (d, f, p)
         with_window += w
         timely += t
+        sample += s
     reasons = await db.execute(
         base.add_columns(RouteStop.failure_reason, func.count())
         .where(failed)
@@ -141,6 +144,7 @@ async def deliveries(
             for v in [days.get(day, (0, 0, 0))]
         ],
         failure_reasons=_counts((r.value if r else None, c) for r, c in reasons),
+        includes_sample=sample > 0,
     )
 
 

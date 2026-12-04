@@ -311,6 +311,11 @@
             "title": "From",
             "type": "string"
           },
+          "includes_sample": {
+            "default": false,
+            "title": "Includes Sample",
+            "type": "boolean"
+          },
           "on_time": {
             "$ref": "#/components/schemas/OnTime"
           },
@@ -920,6 +925,46 @@
         "title": "DeliveryUpdate",
         "type": "object"
       },
+      "DemoHealthOut": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "DemoHealthOut",
+        "type": "object"
+      },
+      "DemoStartOut": {
+        "description": "The signed-in guest owner, plus the sandbox they own.",
+        "properties": {
+          "memberships": {
+            "items": {
+              "$ref": "#/components/schemas/MembershipOut"
+            },
+            "title": "Memberships",
+            "type": "array"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserOut"
+          },
+          "workspace_id": {
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user",
+          "memberships",
+          "workspace_id"
+        ],
+        "title": "DemoStartOut",
+        "type": "object"
+      },
       "DepotOut": {
         "properties": {
           "lat": {
@@ -1207,6 +1252,11 @@
             "format": "uuid",
             "title": "Route Id",
             "type": "string"
+          },
+          "sample": {
+            "default": false,
+            "title": "Sample",
+            "type": "boolean"
           },
           "service_s": {
             "title": "Service S",
@@ -2521,6 +2571,11 @@
               }
             ],
             "title": "Published At"
+          },
+          "sample": {
+            "default": false,
+            "title": "Sample",
+            "type": "boolean"
           },
           "status": {
             "$ref": "#/components/schemas/PlanStatus"
@@ -5042,6 +5097,71 @@
         "summary": "Reset Password",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/demo": {
+      "post": {
+        "operationId": "start_api_v1_demo_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoStartOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Start",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/v1/demo/health": {
+      "get": {
+        "description": "Cheap wake-up probe for the /demo screen while a free-tier backend cold-starts.",
+        "operationId": "health_api_v1_demo_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoHealthOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/v1/demo/switch": {
+      "post": {
+        "description": "Swap between the sandbox's guest owner and its guest driver.",
+        "operationId": "switch_api_v1_demo_switch_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Switch",
+        "tags": [
+          "demo"
         ]
       }
     },

@@ -97,6 +97,9 @@ class Settings(BaseSettings):
 
     # One-click demo (Phase 8): sandboxes cloned from a MetroSwift template.
     demo_enabled: bool = True
+    demo_per_hour: int = Field(default=3, ge=1)  # new sandboxes per client IP
+    demo_ttl_days: int = Field(default=7, ge=1, le=30)
+    demo_max_live: int = Field(default=100, ge=1)  # free-tier DB size guard
 
     enable_docs: bool = True
     log_level: str = "INFO"

@@ -123,6 +123,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_api_v1_demo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demo/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health
+         * @description Cheap wake-up probe for the /demo screen while a free-tier backend cold-starts.
+         */
+        get: operations["health_api_v1_demo_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demo/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch
+         * @description Swap between the sandbox's guest owner and its guest driver.
+         */
+        post: operations["switch_api_v1_demo_switch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invitations/{token}/accept": {
         parameters: {
             query?: never;
@@ -1155,6 +1212,11 @@ export interface components {
              * Format: date
              */
             from: string;
+            /**
+             * Includes Sample
+             * @default false
+             */
+            includes_sample?: boolean;
             on_time: components["schemas"]["OnTime"];
             /**
              * To
@@ -1317,6 +1379,25 @@ export interface components {
             /** Window Start */
             window_start?: string | null;
         };
+        /** DemoHealthOut */
+        DemoHealthOut: {
+            /** Status */
+            status: string;
+        };
+        /**
+         * DemoStartOut
+         * @description The signed-in guest owner, plus the sandbox they own.
+         */
+        DemoStartOut: {
+            /** Memberships */
+            memberships: components["schemas"]["MembershipOut"][];
+            user: components["schemas"]["UserOut"];
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
+        };
         /** DepotOut */
         DepotOut: {
             /** Lat */
@@ -1403,6 +1484,11 @@ export interface components {
              * Format: uuid
              */
             route_id: string;
+            /**
+             * Sample
+             * @default false
+             */
+            sample?: boolean;
             /** Service S */
             service_s: number;
             /** Started At */
@@ -1879,6 +1965,11 @@ export interface components {
             plan_date: string | null;
             /** Published At */
             published_at: string | null;
+            /**
+             * Sample
+             * @default false
+             */
+            sample?: boolean;
             status: components["schemas"]["PlanStatus"];
             /**
              * Updated At
@@ -2761,6 +2852,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_v1_demo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoStartOut"];
+                };
+            };
+        };
+    };
+    health_api_v1_demo_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoHealthOut"];
+                };
+            };
+        };
+    };
+    switch_api_v1_demo_switch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
                 };
             };
         };

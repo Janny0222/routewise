@@ -25,7 +25,12 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> Recorder:
         if seen.fail:
             raise RuntimeError("provider down")
 
+    async def fake_purge(_: Any) -> int:
+        seen.append("purge")
+        return 0
+
     monkeypatch.setattr(upkeep_module, "ensure_template", fake_ensure)
+    monkeypatch.setattr(upkeep_module, "purge_with", fake_purge)
     return seen
 
 
@@ -36,7 +41,7 @@ def upkeep(settings: Settings) -> DemoUpkeep:
 async def test_builds_on_first_idle_tick(calls: Recorder, settings: Settings) -> None:
     await upkeep(settings).tick(T0)
 
-    assert calls == ["ensure"]
+    assert calls == ["ensure", "purge"]
 
 
 async def test_checks_at_most_once_a_minute(calls: Recorder, settings: Settings) -> None:
@@ -45,7 +50,7 @@ async def test_checks_at_most_once_a_minute(calls: Recorder, settings: Settings)
     await u.tick(T0 + timedelta(seconds=30))
     await u.tick(T0 + timedelta(seconds=61))
 
-    assert calls == ["ensure", "ensure"]
+    assert [c for c in calls if c == "ensure"] == ["ensure", "ensure"]
 
 
 async def test_backs_off_15_minutes_after_a_failure(calls: Recorder, settings: Settings) -> None:
@@ -55,10 +60,19 @@ async def test_backs_off_15_minutes_after_a_failure(calls: Recorder, settings: S
     await u.tick(T0 + timedelta(minutes=5))
     await u.tick(T0 + timedelta(minutes=15, seconds=1))
 
-    assert calls == ["ensure", "ensure"]
+    assert [c for c in calls if c == "ensure"] == ["ensure", "ensure"]
 
 
 async def test_disabled_demo_does_nothing(calls: Recorder, settings: Settings) -> None:
     await upkeep(settings.model_copy(update={"demo_enabled": False})).tick(T0)
 
     assert calls == []
+
+
+async def test_purges_expired_sandboxes_hourly(calls: Recorder, settings: Settings) -> None:
+    u = upkeep(settings)
+    await u.tick(T0)
+    await u.tick(T0 + timedelta(minutes=30))
+    await u.tick(T0 + timedelta(minutes=61))
+
+    assert [c for c in calls if c == "purge"] == ["purge", "purge"]
