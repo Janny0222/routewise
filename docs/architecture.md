@@ -97,9 +97,10 @@ sequenceDiagram
   UI->>API: POST /demo
   alt template still building
     API-->>UI: 503 DEMO_PREPARING (retry in 10 s)
-  else too many live sandboxes
-    API-->>UI: 503 DEMO_BUSY
+  else over the per-IP or global hourly limit
+    API-->>UI: 429 / 503 DEMO_BUSY
   else
+    API->>DB: advisory lock; at 100 live sandboxes recycle the oldest
     API->>DB: guest owner + guest driver, clone every tenant row<br/>(new ids, dates shifted to "today" in Asia/Manila)
     API-->>UI: 201 + session cookies (guest owner)
     UI->>V: Overview with the demo banner
@@ -113,8 +114,10 @@ sequenceDiagram
   routes say so ("Includes sample history").
 - Guests can't sign in with a password, create workspaces, invite or manage members
   (`NoGuest` in `api/deps.py`).
-- Limits: 3 sandboxes per IP per hour, at most 100 live (`DEMO_PER_HOUR`, `DEMO_MAX_LIVE`).
-  One sandbox is about 210 KB of rows, so 100 stay far under Neon's 0.5 GB.
+- Limits: 3 sandboxes per IP per hour and 30 per hour overall; at most 100 live, the oldest
+  recycled at the cap. One sandbox is about 210 KB of rows, so 100 stay far under Neon's
+  0.5 GB. Sandboxes also get small provider budgets, row caps and 5 s solves; see
+  [security.md](security.md).
 
 ## 4. Core tables
 
