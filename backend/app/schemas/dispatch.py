@@ -53,6 +53,8 @@ class DriverRouteOut(BaseModel):
     geometry_source: GeometrySource
     depot: DepotOut
     stops: list[DriverStopOut]
+    #: Some outcomes on this route were generated for the demo.
+    sample: bool = False
 
 
 class StopStatusIn(BaseModel):

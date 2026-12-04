@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useMe } from '@/features/auth/queries'
+import { useIsGuest, useMe } from '@/features/auth/queries'
 import { FormAlert } from '@/features/auth/FormAlert'
 import { useCurrentWorkspace } from '@/features/workspaces/context'
 import { errorMessage, isApiError } from '@/lib/api/errors'
@@ -39,7 +39,8 @@ const dateFormat = new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'sh
 
 export function MembersTab() {
   const workspace = useCurrentWorkspace()
-  const manage = canManageMembers(workspace.role)
+  const guest = useIsGuest()
+  const manage = canManageMembers(workspace.role) && !guest
   const members = useMembers(workspace.id)
   const invitations = useInvitations(workspace.id, manage)
   const [inviteOpen, setInviteOpen] = useState(false)

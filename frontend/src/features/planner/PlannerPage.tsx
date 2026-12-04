@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FormAlert } from '@/features/auth/FormAlert'
 import { deliveriesApi, needsLocation, useDeliverySummary } from '@/features/deliveries/api'
+import { SampleBadge } from '@/features/demo/SampleBadge'
 import { useVehicles, useWarehouses } from '@/features/fleet/queries'
 import { useCurrentWorkspace } from '@/features/workspaces/context'
 import { workspacePath } from '@/layouts/nav-items'
@@ -235,7 +236,7 @@ export function PlannerPage() {
           }))
 
   return (
-    <div className="fixed inset-x-0 top-14 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-0">
+    <div className="fixed inset-x-0 top-[calc(3.5rem+var(--demo-banner-h,0px))] bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-0">
       <Suspense fallback={<Skeleton className="h-full w-full rounded-none" />}>
         <PlannerMap
           depot={depot ? { lng: depot.lng as number, lat: depot.lat as number, name: depot.name } : null}
@@ -290,7 +291,10 @@ export function PlannerPage() {
       >
         <div className="flex items-start gap-2 border-b p-4">
           <div className="min-w-0 flex-1">
-            <h1 className="text-lg font-bold tracking-tight">Route planner</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg font-bold tracking-tight">Route planner</h1>
+              {plan.data?.sample && <SampleBadge label="Sample history" />}
+            </div>
             <p className="text-muted-foreground mt-0.5 text-xs" inert={!store.panelOpen}>
               Pick a depot, deliveries and vehicles, then optimize. Results are the best found in the time limit.
             </p>

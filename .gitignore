@@ -27,3 +27,6 @@ dist/
 Thumbs.db
 .vscode/
 .idea/
+
+# Wrangler local dev state (pages dev cache)
+.wrangler/

@@ -39,6 +39,11 @@ const appRoutes: RouteObject[] = [
       Component: (await import('@/features/auth/pages/ResetPasswordPage')).ResetPasswordPage,
     })),
   },
+  // Public: one-click demo for visitors from the portfolio (no sign-up).
+  {
+    path: '/demo',
+    ...page(async () => ({ Component: (await import('@/features/demo/DemoStartPage')).DemoStartPage })),
+  },
   // Public: works signed out (offers sign-in/sign-up and returns here).
   {
     path: '/invitations/:token',

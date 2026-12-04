@@ -70,6 +70,38 @@ Open `https://<project-name>.pages.dev`, register, and create a workspace.
 - **Quotas.** Neon free: 0.5 GB storage. Geocoding uses public Nominatim (1 request/s, daily
   budgets in Settings → Usage). Road routing uses your ORS key's free daily limits.
 
+## The one-click demo
+
+`/demo` works out of the box: on start the worker builds the MetroSwift template (seven days
+of history plus today's morning run, solved by OR-Tools) and keeps it current; each visitor
+gets a cloned sandbox. Nothing to configure, but check:
+
+- `FRONTEND_URL` must be the exact Pages origin (e.g. `https://routewise-6ot.pages.dev`):
+  `POST /demo` refuses requests from any other origin.
+- The first visit after a deploy may say "Preparing the demo company" for a minute while the
+  template builds.
+- Smoke test against the live site: `cd frontend && SMOKE_BASE_URL=https://<project>.pages.dev npm run smoke:live`.
+
+Defaults (override in Render's **Environment** if needed):
+
+| Variable | Default | What it limits |
+|---|---|---|
+| `DEMO_ENABLED` | `true` | turn the demo off |
+| `DEMO_PER_HOUR` | `3` | new sandboxes per visitor IP per hour |
+| `DEMO_GLOBAL_PER_HOUR` | `30` | new sandboxes per hour, everyone together |
+| `DEMO_MAX_LIVE` | `100` | live sandboxes; at the cap the oldest is recycled (~210 KB each) |
+| `DEMO_TTL_DAYS` | `7` | sandbox lifetime; expired ones are purged hourly |
+| `DEMO_SOLVER_TIME_LIMIT_S` | `5` | solver time limit inside sandboxes |
+| `DEMO_ROUTING_MATRIX_DAILY_BUDGET`, `DEMO_ROUTING_DIRECTIONS_DAILY_BUDGET`, `DEMO_GEOCODE_DAILY_BUDGET` | `10`, `40`, `20` | a sandbox's share of the provider budgets |
+| `DEMO_MAX_DELIVERIES` / `_PLANS` / `_VEHICLES` / `_DRIVERS` / `_WAREHOUSES` | 300 / 40 / 20 / 20 / 10 | rows per sandbox |
+| `DEMO_MAX_OPTIMIZATIONS` | `60` | optimization runs per sandbox (cloned runs included) |
+| `DEMO_SWITCHES_PER_HOUR` | `60` | owner ⇄ driver switches per sandbox |
+| `MAX_DELIVERIES_PER_WORKSPACE` / `MAX_PLANS_…` / `MAX_VEHICLES_…` / `MAX_DRIVERS_…` / `MAX_WAREHOUSES_…` | 5000 / 2000 / 200 / 200 / 50 | per real workspace: open deliveries, plans in the last 30 days, live vehicles, drivers, depots |
+| `MAX_OPTIMIZATIONS_PER_DAY` | `200` | optimization runs per real workspace per day |
+
+Security headers (CSP and friends) ship in `frontend/public/_headers`; see
+[security.md](security.md).
+
 ## Verified locally
 
 The production image (512 MB limit, `ENV=production`, fresh database, plain `postgresql://`

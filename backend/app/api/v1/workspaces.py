@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response, status
 
-from app.api.deps import CurrentUser, DbDep, PageDep, WorkspaceCtx, require
+from app.api.deps import CurrentUser, DbDep, NoGuest, PageDep, WorkspaceCtx, require
 from app.core.errors import AppError
 from app.models import Workspace
 from app.permissions import Permission, Role
@@ -31,10 +31,13 @@ def workspace_out(workspace: Workspace, role: Role) -> WorkspaceOut:
         distance_unit=workspace.distance_unit,
         role=role,
         created_at=workspace.created_at,
+        demo_expires_at=workspace.demo_expires_at,
     )
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, response_model=WorkspaceOut)
+@router.post(
+    "", status_code=status.HTTP_201_CREATED, response_model=WorkspaceOut, dependencies=[NoGuest]
+)
 async def create_workspace(data: WorkspaceCreate, user: CurrentUser, db: DbDep) -> WorkspaceOut:
     workspace = await ws_service.create_workspace(db, user, data)
     return workspace_out(workspace, Role.OWNER)
@@ -56,7 +59,7 @@ async def get_workspace(ctx: WorkspaceCtx) -> WorkspaceOut:
     return workspace_out(ctx.workspace, ctx.role)
 
 
-@router.patch("/{workspace_id}", response_model=WorkspaceOut)
+@router.patch("/{workspace_id}", response_model=WorkspaceOut, dependencies=[NoGuest])
 async def update_workspace(
     data: WorkspaceUpdate,
     ctx: Annotated[WorkspaceContext, Depends(require(Permission.WORKSPACE_SETTINGS))],
@@ -66,7 +69,7 @@ async def update_workspace(
     return workspace_out(workspace, ctx.role)
 
 
-@router.delete("/{workspace_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{workspace_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[NoGuest])
 async def delete_workspace(
     ctx: Annotated[WorkspaceContext, Depends(require(Permission.WORKSPACE_MANAGE))],
     db: DbDep,

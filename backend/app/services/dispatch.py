@@ -24,6 +24,7 @@ from app.domain import (
     PlanStatus,
     RouteKind,
     RouteStatus,
+    StopSource,
     StopStatus,
 )
 from app.models import (
@@ -467,6 +468,7 @@ async def route_out(db: AsyncSession, route: OptimizedRoute, plan: RoutePlan) ->
         service_s=route.service_s,
         geometry=route.geometry,
         geometry_source=route.geometry_source,
+        sample=any(s.source == StopSource.SAMPLE for s in stops),
         depot=DepotOut(
             name=depot.name if depot else "Depot",
             lat=depot.lat if depot and depot.lat is not None else 0.0,

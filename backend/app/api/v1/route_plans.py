@@ -4,9 +4,10 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, status
 
 from app.api.deps import DbDep, SettingsDep, require
+from app.models import RoutePlan
 from app.permissions import Permission
 from app.schemas.route_plans import PlanIn, PlanOut, PlanPatch, ResultsOut
-from app.services import route_plans
+from app.services import quotas, route_plans
 from app.services.context import WorkspaceContext
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/route-plans", tags=["route plans"])
@@ -22,6 +23,7 @@ async def list_plans(ctx: ReadCtx, db: DbDep) -> list[PlanOut]:
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=PlanOut)
 async def create_plan(data: PlanIn, ctx: PlanCtx, db: DbDep, settings: SettingsDep) -> PlanOut:
+    await quotas.check(db, ctx, settings, RoutePlan)
     plan = await route_plans.create_plan(db, ctx, settings, data)
     return await route_plans.plan_out(db, plan)
 

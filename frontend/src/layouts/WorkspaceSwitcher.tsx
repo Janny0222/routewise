@@ -27,6 +27,7 @@ export function WorkspaceBadge({ name }: { name: string }) {
 
 export function WorkspaceSwitcher({ current }: { current: Workspace }) {
   const me = useMe()
+  const guest = me.data?.user.is_guest === true
   const memberships = me.data?.memberships ?? []
 
   return (
@@ -62,12 +63,14 @@ export function WorkspaceSwitcher({ current }: { current: Workspace }) {
             Workspace settings
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/onboarding">
-            <Plus aria-hidden="true" />
-            Create workspace
-          </Link>
-        </DropdownMenuItem>
+        {!guest && (
+          <DropdownMenuItem asChild>
+            <Link to="/onboarding">
+              <Plus aria-hidden="true" />
+              Create workspace
+            </Link>
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

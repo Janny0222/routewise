@@ -1,8 +1,46 @@
 # RouteWise
 
-**Smarter routes. Better deliveries.** A fleet and route-optimization SaaS built with FastAPI, PostgreSQL, Google OR-Tools, React and MapLibre.
+**Smarter routes. Better deliveries.** A multi-tenant fleet and route-optimization SaaS:
+dispatchers plan the day's deliveries, Google OR-Tools assigns and orders the stops around
+capacities and time windows, and drivers run their route from a phone.
 
-> Status: **Phase 7c — Reports, usage & notifications.** Plans are optimized with Google OR-Tools around delivery time windows, depot hours, working hours and route-length limits, for the objective you choose; they're published to drivers and run from a phone with planned arrival times. Reports show recorded outcomes and planned fleet use, Settings → Usage tracks the free provider quotas, and an in-app bell tells drivers and dispatchers what changed.
+**[Live demo: try it in one click, no sign-up](https://routewise-6ot.pages.dev/demo)**:
+you get a private copy of *MetroSwift*, a sample Metro Manila delivery company with a week
+of history. The free backend sleeps when idle, so the first visit can take about a minute to
+wake it; the page tells you what it's doing.
+
+| Planner | Reports |
+|---|---|
+| ![Route planner with optimized road routes](docs/screenshots/planner-light.png) | ![Reports with sample history labelled](docs/screenshots/reports-light.png) |
+| **Overview** | **Driver's phone** |
+| ![Overview dashboard](docs/screenshots/overview-dark.png) | ![Driver route on a phone](docs/screenshots/driver-phone-light.png) |
+
+## What's real, and what isn't
+
+| Real | Estimated or sample |
+|---|---|
+| Routes are solved by **Google OR-Tools** (capacitated vehicle routing with time windows) and re-checked by an independent validator; results say "best found in N s", never "optimal" | **Costs** come from workspace settings (fuel price, maintenance, driver pay) and each vehicle's km/L |
+| Distances, times and route lines come from **openrouteservice** road data; when that isn't available the app says "Straight-line estimate" and draws dashed lines | **Arrival times** are planned from road travel times; there's no live traffic and no GPS |
+| Delivered/failed outcomes are **what drivers recorded** in the app | In the demo, **delivery outcomes were generated**: the past week's, and the first two stops of today's morning run. Reports, plans and driver routes that count them say "Includes sample history", and the demo banner says MetroSwift is a sample company. The demo's routes were optimized by OR-Tools |
+
+No generative AI is involved in routing.
+
+## At a glance
+
+- **Stack:** FastAPI, SQLAlchemy 2 (async), PostgreSQL, Alembic, OR-Tools · React 19,
+  TypeScript, Vite, TanStack Query, React Router, Tailwind + shadcn/ui, MapLibre.
+- **Architecture:** a same-origin Cloudflare Pages proxy, the API and a Postgres-queue
+  worker on Render, Neon Postgres. Diagrams in [docs/architecture.md](docs/architecture.md),
+  security controls in [docs/security.md](docs/security.md).
+- **Tests:** 369 backend tests, 179 frontend unit/component tests, 12 Playwright end-to-end
+  runs against the real stack, all in CI.
+- **Frontend budget:** initial JavaScript 202.5 KB gzipped (CI fails above 250 KB).
+- **Solver:** 30 stops / 5 vehicles in 10 s on 0.1 CPU, 65% shorter than the pick-order
+  baseline on a seeded problem with straight-line distances ([benchmark](#optimization-benchmark)).
+- **Demo cost:** one sandbox is about 210 KB of rows, so 100 live sandboxes stay far under
+  Neon's free 0.5 GB. Sandboxes expire after 7 days.
+- **Free tier, zero cost:** Cloudflare Pages, Render free, Neon free, OpenFreeMap tiles,
+  Nominatim and openrouteservice's free plan. See [docs/deploy.md](docs/deploy.md).
 
 ## What works today
 
@@ -18,7 +56,7 @@
 - Route optimization: saved route plans, background jobs with live progress and Cancel, per-vehicle road routes, an Unassigned list with reasons, Before ⇄ After comparison and estimated costs
 - Reports (deliveries, fleet, optimization), provider usage against daily budgets, and in-app notifications
 - Free-tier deployment: Cloudflare Pages (with a same-origin `/api` proxy Function), Render and Neon — see [docs/deploy.md](docs/deploy.md)
-- 314 backend tests and 160 frontend unit/component tests, plus 11 Playwright end-to-end runs against the real stack
+- One-click demo: a private MetroSwift sandbox per visitor (owner and driver views), cloned from a template the worker builds with the real optimizer
 
 ## Run it locally
 
@@ -64,7 +102,7 @@ npm run dev              # http://localhost:5173
 | `npm run typecheck` / `npm run lint` | TypeScript and oxlint |
 | `npm run gen:api` | Regenerate API types from the backend's OpenAPI schema (CI fails if they're stale) |
 
-What works in the UI today: sign up, sign in, forgot/reset password, onboarding, workspace switching (top bar and `Ctrl/⌘ K`), light/dark mode, workspace and cost settings, members and roles, invitations with shareable links, **Fleet** (vehicles, drivers, depots pinned on a live map) and **Deliveries** (search, filters, CSV import with row-by-row checks, address lookup and map pins), and a map-first **Route Planner** (road-access check and route preview in your order). Reports says what it will do and shows no sample data.
+What works in the UI today: sign up, sign in, forgot/reset password, onboarding, workspace switching (top bar and `Ctrl/⌘ K`), light/dark mode, workspace and cost settings, members and roles, invitations with shareable links, **Fleet** (vehicles, drivers, depots pinned on a live map) and **Deliveries** (search, filters, CSV import with row-by-row checks, address lookup and map pins),, a map-first **Route Planner** (optimize, compare, publish), the driver's **My route**, **Reports** and Settings → **Usage**.
 
 ## Address lookup (geocoding)
 
@@ -159,7 +197,7 @@ Seeded Metro Manila problem (seed 7), straight-line matrix, measured 2026-12-02:
 | Docker, 1 CPU | 10.0 s | 136.4 km | 403.1 km | yes |
 | Docker, 0.1 CPU, with 2–4 h delivery windows (`--windows`) | 10.2 s | 168.6 km | 379.8 km | yes |
 
-Target: ≤ 15 s for 30 stops / 5 vehicles. Peak memory 48 MB; importing OR-Tools takes ~4 s at 0.1 CPU, paid once when the worker starts. To be re-measured on the real host in Phase 8.
+Target: ≤ 15 s for 30 stops / 5 vehicles. Peak memory 48 MB; importing OR-Tools takes ~4 s at 0.1 CPU, paid once when the worker starts. Render's free instance has 0.1 CPU, which the first row stands in for.
 
 ## Tests and checks
 
@@ -184,9 +222,18 @@ backend/
     repositories/ # queries
     schemas/      # Pydantic request/response models
     services/     # business logic and transactions
+    optimization/ # OR-Tools model, validator, benchmark
+    demo/         # MetroSwift template, sandbox clone and purge
   migrations/     # Alembic
   tests/
+frontend/
+  src/features/   # one folder per area (planner, driver, reports, demo, ...)
+  functions/api/  # Cloudflare Pages Function: the same-origin /api proxy
+  e2e/            # Playwright, incl. the one-click demo
 docs/
+  architecture.md # diagrams: system, optimization job, demo, tables
+  security.md     # threat model, controls, review findings
+  deploy.md       # free-tier setup
   phase-1/        # architecture spec and design prototype
 ```
 

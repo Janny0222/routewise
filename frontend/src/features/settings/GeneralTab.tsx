@@ -17,6 +17,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { FormAlert } from '@/features/auth/FormAlert'
+import { useIsGuest } from '@/features/auth/queries'
 import { useCurrentWorkspace } from '@/features/workspaces/context'
 import { useDeleteWorkspace, useUpdateWorkspace } from '@/features/workspaces/queries'
 import { currencyOptions, timeZoneOptions } from '@/features/workspaces/timezones'
@@ -34,7 +35,8 @@ type Values = z.infer<typeof schema>
 
 export function GeneralTab() {
   const workspace = useCurrentWorkspace()
-  const editable = canEditWorkspace(workspace.role)
+  const guest = useIsGuest()
+  const editable = canEditWorkspace(workspace.role) && !guest
   const update = useUpdateWorkspace(workspace.id)
   const zones = useMemo(() => timeZoneOptions(), [])
   const form = useForm<Values>({
@@ -100,7 +102,7 @@ export function GeneralTab() {
           )}
         </form>
       </SettingsSection>
-      {canDeleteWorkspace(workspace.role) && <DangerZone />}
+      {canDeleteWorkspace(workspace.role) && !guest && <DangerZone />}
     </div>
   )
 }

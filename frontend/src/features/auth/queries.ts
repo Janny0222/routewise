@@ -14,12 +14,18 @@ export function useMe() {
   })
 }
 
+/** Demo guests use a sandbox: no new workspaces, members, invitations or renames. */
+export function useIsGuest(): boolean {
+  return useMe().data?.user.is_guest === true
+}
+
 export function useLogin() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: authApi.login,
     onSuccess: (me) => {
       useUiStore.getState().setSignedOut(false)
+      useUiStore.getState().setDemoExpired(false)
       queryClient.setQueryData<Me | null>(meQueryKey, me)
     },
   })
@@ -32,6 +38,7 @@ export function useRegister() {
     // A brand-new account has no workspaces yet.
     onSuccess: (user) => {
       useUiStore.getState().setSignedOut(false)
+      useUiStore.getState().setDemoExpired(false)
       const me: Me = { user, memberships: [] }
       queryClient.setQueryData<Me | null>(meQueryKey, me)
     },

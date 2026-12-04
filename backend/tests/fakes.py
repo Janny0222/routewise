@@ -11,6 +11,7 @@ class FakeRoadRouter:
 
     def __init__(self, unreachable: set[tuple[int, int]] | None = None) -> None:
         self.matrix_calls: list[int] = []
+        self.route_calls: list[int] = []
         self.unreachable = unreachable or set()
 
     async def matrix(self, points: list[LngLat]) -> Matrix:
@@ -29,6 +30,7 @@ class FakeRoadRouter:
         return Matrix(distances_m=dist, durations_s=dur, estimated=False)
 
     async def route(self, waypoints: list[LngLat]) -> RouteGeometry:
+        self.route_calls.append(len(waypoints))
         return RouteGeometry(
             coordinates=[p.as_tuple() for p in waypoints],
             distance_m=1234,

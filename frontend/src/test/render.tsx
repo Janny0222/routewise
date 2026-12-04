@@ -17,6 +17,8 @@ type Options = {
   queryClient?: QueryClient
   /** Seed the signed-in user (or `null` for signed out) without an API call. */
   me?: Me | null
+  /** Render under StrictMode at the root, as main.tsx does (effects run twice). */
+  strict?: boolean
 }
 
 /** Render a route table the way the app does: Query + data router + toasts. */
@@ -32,6 +34,7 @@ export function renderRoutes(routes: RouteObject[], options: Options = {}) {
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>,
+    { reactStrictMode: options.strict ?? false },
   )
   return { ...utils, router, user, queryClient }
 }

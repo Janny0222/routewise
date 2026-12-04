@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useApplyTheme } from '@/hooks/use-theme'
+import { DemoBanner } from '@/features/demo/DemoBanner'
 import type { Workspace } from '@/lib/api/types'
 import { BottomNav } from './BottomNav'
 import { CommandPalette } from './CommandPalette'
@@ -16,6 +17,7 @@ export function AppShell({ workspace, children }: { workspace: Workspace; childr
         Skip to content
       </a>
       <TopNav workspace={workspace} />
+      {workspace.demo_expires_at && <DemoBanner workspace={workspace} expiresAt={workspace.demo_expires_at} />}
       <main id="main" className="mx-auto w-full max-w-[1440px] px-4 pt-6 pb-24 lg:pb-10">
         {children}
       </main>

@@ -6,8 +6,10 @@ from Postgres, and recovers jobs whose lease expired after a restart.
 """
 
 import asyncio
+import contextlib
 import multiprocessing
 import sys
+from datetime import UTC, datetime
 from multiprocessing.process import BaseProcess
 from multiprocessing.synchronize import Event as ProcessEvent
 
@@ -16,6 +18,7 @@ import structlog
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.db.session import build_engine, build_sessionmaker
+from app.demo.upkeep import DemoUpkeep
 from app.integrations.routing.factory import build_router
 from app.services.optimization_jobs import recover_expired, run_one_job
 
@@ -27,6 +30,9 @@ async def _loop(settings: Settings, stop: ProcessEvent) -> None:
     sessions = build_sessionmaker(engine)
     router = build_router(settings)
     log.info("worker.started")
+    # Demo upkeep runs beside the job loop, not inside it: building the template can
+    # take minutes, and a visitor's Optimize must not wait for it.
+    upkeep = asyncio.create_task(_upkeep_loop(DemoUpkeep(sessions, router, settings), stop))
     try:
         while not stop.is_set():
             try:
@@ -39,11 +45,20 @@ async def _loop(settings: Settings, stop: ProcessEvent) -> None:
             if job_id is None:
                 await asyncio.sleep(settings.job_poll_s)
     finally:
+        upkeep.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await upkeep
         client = getattr(router, "_client", None)
         if client is not None:
             await client.aclose()
         await engine.dispose()
         log.info("worker.stopped")
+
+
+async def _upkeep_loop(upkeep: DemoUpkeep, stop: ProcessEvent) -> None:
+    while not stop.is_set():
+        await upkeep.tick(datetime.now(UTC))
+        await asyncio.sleep(5)
 
 
 def main(stop: ProcessEvent) -> None:

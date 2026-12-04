@@ -26,7 +26,12 @@ async def test_workspace_appears_in_me(client: AsyncClient) -> None:
     me = (await client.get("/api/v1/auth/me")).json()
 
     assert me["memberships"] == [
-        {"workspace_id": ws["id"], "workspace_name": "MetroSwift Logistics", "role": "owner"}
+        {
+            "workspace_id": ws["id"],
+            "workspace_name": "MetroSwift Logistics",
+            "role": "owner",
+            "demo_expires_at": None,
+        }
     ]
 
 

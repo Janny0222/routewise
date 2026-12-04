@@ -27,6 +27,7 @@ from app.core.config import Settings
 from app.core.errors import AppError, conflict, not_found
 from app.db.base import new_id
 from app.domain import (
+    ACTIVE_JOB_STATUSES,
     DISPATCHED_PLAN_STATUSES,
     EDITABLE_DELIVERY_STATUSES,
     GeometrySource,
@@ -59,7 +60,7 @@ from app.optimization.model import Vehicle as SolverVehicle
 from app.optimization.solver import solve
 from app.optimization.validator import ResultInvalid, validate
 from app.repositories import activity
-from app.services import route_plans
+from app.services import quotas, route_plans
 from app.services.context import WorkspaceContext
 from app.services.dispatch import fingerprint
 from app.services.notifications import notify
@@ -125,6 +126,20 @@ async def submit(
         raise conflict("PLAN_PUBLISHED", "Published plans can't be changed — unpublish first.")
     if await route_plans.has_active_job(db, plan.id):
         raise conflict("JOB_ACTIVE", "This plan is already being optimized.")
+    # One free worker serves everyone: a workspace queues one job at a time, so no
+    # single team (or demo visitor) can fill the queue.
+    busy = await db.scalar(
+        select(OptimizationJob.id).where(
+            OptimizationJob.workspace_id == ctx.workspace.id,
+            OptimizationJob.status.in_(ACTIVE_JOB_STATUSES),
+        )
+    )
+    if busy is not None:
+        raise conflict(
+            "JOB_ACTIVE",
+            "Another plan in this workspace is being optimized. Try again when it ends.",
+        )
+    await quotas.check_optimizations(db, ctx, settings)
     delivery_ids, vehicle_ids = await route_plans.selection(db, plan)
     await route_plans.check_selection(
         db, ctx, settings, plan.warehouse_id, delivery_ids, vehicle_ids
@@ -133,6 +148,8 @@ async def submit(
     limit = min(
         ws_settings.solver_time_limit_s if ws_settings else 10, settings.solver_max_time_limit_s
     )
+    if ctx.workspace.demo_expires_at is not None:
+        limit = min(limit, settings.demo_solver_time_limit_s)
     job = OptimizationJob(
         workspace_id=ctx.workspace.id,
         route_plan_id=plan.id,
@@ -322,6 +339,42 @@ async def run_one_job(
             return None
         job_id, attempts = job.id, job.attempts
     log.info("optimization.claimed", job_id=str(job_id))
+    await _run_claimed(sessions, router, settings, job_id, attempts)
+    return job_id
+
+
+async def run_job_now(
+    sessions: SessionFactory, router: RoutingProvider, settings: Settings, job_id: UUID
+) -> JobStatus:
+    """Process one specific job right now, without going through the shared queue
+    (the demo template builder: a visitor's Optimize never waits behind it).
+    Returns the job's final status."""
+    async with sessions() as db:
+        job = await db.get(OptimizationJob, job_id)
+        if job is None:
+            raise RuntimeError(f"job {job_id} disappeared")
+        job.status = JobStatus.PROCESSING
+        job.attempts += 1
+        job.started_at = job.started_at or _now()
+        job.lease_expires_at = _now() + timedelta(seconds=settings.job_lease_s)
+        attempts = job.attempts
+        await db.commit()
+    await _run_claimed(sessions, router, settings, job_id, attempts)
+    async with sessions() as db:
+        done = await db.get(OptimizationJob, job_id)
+        if done is None:
+            raise RuntimeError(f"job {job_id} disappeared")
+        await db.refresh(done)
+        return done.status
+
+
+async def _run_claimed(
+    sessions: SessionFactory,
+    router: RoutingProvider,
+    settings: Settings,
+    job_id: UUID,
+    attempts: int,
+) -> None:
     try:
         await _process(sessions, router, settings, job_id)
     except _LeaseLost:
@@ -336,7 +389,6 @@ async def run_one_job(
                     await _end(db, crashed, attempts, JobStatus.FAILED, "INTERNAL_ERROR")
                 except _LeaseLost:
                     pass  # another worker owns it now
-    return job_id
 
 
 async def _heartbeat(

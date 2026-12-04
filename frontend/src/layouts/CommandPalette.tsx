@@ -25,6 +25,7 @@ export function CommandPalette({ workspaceId, role }: { workspaceId: string; rol
   const resolved = useResolvedTheme()
   const navigate = useNavigate()
   const me = useMe()
+  const guest = me.data?.user.is_guest === true
   const signOut = useSignOut()
 
   useEffect(() => {
@@ -77,10 +78,12 @@ export function CommandPalette({ workspaceId, role }: { workspaceId: string; rol
         )}
         <CommandSeparator />
         <CommandGroup heading="Actions">
-          <CommandItem onSelect={run(() => navigate('/onboarding'))}>
-            <Plus aria-hidden="true" />
-            Create workspace
-          </CommandItem>
+          {!guest && (
+            <CommandItem onSelect={run(() => navigate('/onboarding'))}>
+              <Plus aria-hidden="true" />
+              Create workspace
+            </CommandItem>
+          )}
           <CommandItem onSelect={run(() => setTheme(resolved === 'dark' ? 'light' : 'dark'))}>
             {resolved === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
             Switch to {resolved === 'dark' ? 'light' : 'dark'} mode

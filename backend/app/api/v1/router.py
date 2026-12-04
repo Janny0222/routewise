@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.api.v1 import (
     auth,
     deliveries,
+    demo,
     dispatch,
     fleet,
     geocoding,
@@ -18,6 +19,7 @@ from app.api.v1 import (
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth.router)
+api_router.include_router(demo.router)
 api_router.include_router(workspaces.router)
 api_router.include_router(members.router)
 api_router.include_router(invitations.router)

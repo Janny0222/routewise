@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, false
 from sqlalchemy.dialects.postgresql import CITEXT
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -18,6 +18,10 @@ class User(UUIDPkMixin, TimestampMixin, Base):
     # Bumped on password reset; access tokens carry it, so old tokens die instantly.
     session_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Demo visitors: no email, no password, purged with their sandbox.
+    is_guest: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
 
 
 class RefreshToken(UUIDPkMixin, CreatedAtMixin, Base):

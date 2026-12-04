@@ -1,6 +1,7 @@
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { Skeleton } from '@/components/ui/skeleton'
+import { SampleBadge } from '@/features/demo/SampleBadge'
 import { type Range, shiftDate, useReport } from '@/features/reports/api'
 import { workspacePath } from '@/layouts/nav-items'
 import type { Workspace } from '@/lib/api/types'
@@ -26,9 +27,12 @@ export function LastWeek({ workspace }: { workspace: Workspace }) {
 
   return (
     <section aria-labelledby="week-heading" className="bg-card rounded-2xl border p-6">
-      <h2 id="week-heading" className="text-muted-foreground text-sm font-semibold">
-        Last 7 days
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="week-heading" className="text-muted-foreground text-sm font-semibold">
+          Last 7 days
+        </h2>
+        {d?.includes_sample && <SampleBadge />}
+      </div>
       {deliveries.isError || fleet.isError ? (
         <p className="text-muted-foreground mt-3 text-sm">Couldn’t load the figures. Open Reports to try again.</p>
       ) : tiles === null ? (

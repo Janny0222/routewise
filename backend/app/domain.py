@@ -101,6 +101,13 @@ class StopStatus(StrEnum):
     FAILED = "failed"
 
 
+class StopSource(StrEnum):
+    """Who recorded a stop's outcome: a driver, or the demo's sample history."""
+
+    DRIVER = "driver"
+    SAMPLE = "sample"
+
+
 class FailureReason(StrEnum):
     CUSTOMER_ABSENT = "customer_absent"
     ADDRESS_ISSUE = "address_issue"

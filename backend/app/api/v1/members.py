@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response, status
 
-from app.api.deps import DbDep, MailerDep, SettingsDep, WorkspaceCtx, require
+from app.api.deps import DbDep, MailerDep, NoGuest, SettingsDep, WorkspaceCtx, require
 from app.models import User, WorkspaceMember
 from app.permissions import Permission
 from app.schemas.workspace import (
@@ -38,7 +38,7 @@ async def list_members(ctx: ReadCtx, db: DbDep) -> list[MemberOut]:
     return [_member_out(m, u) for m, u in rows]
 
 
-@router.patch("/members/{user_id}", response_model=MemberOut)
+@router.patch("/members/{user_id}", response_model=MemberOut, dependencies=[NoGuest])
 async def change_member_role(
     user_id: UUID, data: MemberRoleUpdate, ctx: ManageCtx, db: DbDep
 ) -> MemberOut:
@@ -46,7 +46,7 @@ async def change_member_role(
     return _member_out(member, user)
 
 
-@router.delete("/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[NoGuest])
 async def remove_member(user_id: UUID, ctx: WorkspaceCtx, db: DbDep) -> Response:
     # Plain membership guard here: any member may remove *themselves* (leave);
     # removing others is checked against MEMBERS_MANAGE inside the service.
@@ -54,7 +54,12 @@ async def remove_member(user_id: UUID, ctx: WorkspaceCtx, db: DbDep) -> Response
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/invitations", status_code=status.HTTP_201_CREATED, response_model=InvitationCreated)
+@router.post(
+    "/invitations",
+    status_code=status.HTTP_201_CREATED,
+    response_model=InvitationCreated,
+    dependencies=[NoGuest],
+)
 async def create_invitation(
     data: InvitationCreate,
     ctx: ManageCtx,
@@ -74,7 +79,9 @@ async def list_invitations(ctx: ManageCtx, db: DbDep) -> list[InvitationOut]:
     return [InvitationOut.model_validate(i) for i in rows]
 
 
-@router.delete("/invitations/{invitation_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/invitations/{invitation_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[NoGuest]
+)
 async def revoke_invitation(invitation_id: UUID, ctx: ManageCtx, db: DbDep) -> Response:
     await member_service.revoke_invitation(db, ctx, invitation_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

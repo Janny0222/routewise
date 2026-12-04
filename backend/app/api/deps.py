@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.cookies import ACCESS_COOKIE
-from app.core.errors import forbidden, not_found, unauthorized
+from app.core.errors import AppError, forbidden, not_found, unauthorized
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models import User
@@ -43,6 +43,16 @@ async def get_current_user(request: Request, db: DbDep, settings: SettingsDep) -
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+async def forbid_guest(user: CurrentUser) -> None:
+    """Account-level actions a demo guest can't take (their sandbox is theirs to use,
+    but it must stay a sandbox: no new workspaces, members or invitations)."""
+    if user.is_guest:
+        raise AppError(403, "GUEST_NOT_ALLOWED", "Not available in the demo.")
+
+
+NoGuest = Depends(forbid_guest)
 
 
 async def get_workspace_context(

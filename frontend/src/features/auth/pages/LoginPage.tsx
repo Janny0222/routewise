@@ -44,9 +44,21 @@ export function LoginPage() {
           <Link to={withNext('/register')} className="text-primary font-semibold underline-offset-4 hover:underline">
             Create an account
           </Link>
+          {' · '}
+          <Link to="/demo" className="text-primary font-semibold underline-offset-4 hover:underline">
+            Try the demo
+          </Link>
         </>
       }
     >
+      {params.get('expired') === 'demo' && !login.isError && (
+        <output className="bg-muted mb-5 block rounded-lg border px-4 py-3 text-sm">
+          Your demo expired.{' '}
+          <Link to="/demo" className="text-primary font-semibold underline-offset-4 hover:underline">
+            Start a new one.
+          </Link>
+        </output>
+      )}
       {login.isError && (
         <FormAlert>
           {serverError?.code === 'RATE_LIMITED'

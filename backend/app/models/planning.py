@@ -37,6 +37,7 @@ from app.domain import (
     PlanStatus,
     RouteKind,
     RouteStatus,
+    StopSource,
     StopStatus,
 )
 from app.models.columns import str_enum, workspace_fk
@@ -235,6 +236,13 @@ class RouteStop(UUIDPkMixin, Base):
     note: Mapped[str | None] = mapped_column(String(300))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    #: `sample` marks demo history outcomes, so every view that counts them can say so.
+    source: Mapped[StopSource] = mapped_column(
+        str_enum(StopSource, "stop_source"),
+        nullable=False,
+        default=StopSource.DRIVER,
+        server_default=StopSource.DRIVER.value,
+    )
 
 
 class UnassignedDelivery(Base):

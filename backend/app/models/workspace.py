@@ -38,6 +38,11 @@ class Workspace(UUIDPkMixin, TimestampMixin, Base):
     distance_unit: Mapped[str] = mapped_column(String(2), nullable=False, default="km")
     created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # One-click demo: a sandbox expires and is purged; the template (built from the
+    # seed version below) is never visible to anyone and is only cloned when ready.
+    demo_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    demo_template_version: Mapped[int | None] = mapped_column(Integer)
+    demo_ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class WorkspaceMember(Base):

@@ -95,6 +95,33 @@ class Settings(BaseSettings):
     routing_cache_enabled: bool = True
     routing_cache_days: int = Field(default=30, ge=1, le=365)
 
+    # One-click demo (Phase 8): sandboxes cloned from a MetroSwift template.
+    demo_enabled: bool = True
+    demo_per_hour: int = Field(default=3, ge=1)  # new sandboxes per client IP
+    demo_ttl_days: int = Field(default=7, ge=1, le=30)
+    demo_max_live: int = Field(default=100, ge=1)  # free-tier DB size guard; oldest recycled
+    demo_global_per_hour: int = Field(default=30, ge=1)  # new sandboxes, all visitors together
+    # A sandbox's share of the provider budgets: small, so a few visitors can't use up
+    # the day for everyone (cached pairs from the template cost nothing).
+    demo_routing_matrix_daily_budget: int = Field(default=10, ge=0)
+    demo_routing_directions_daily_budget: int = Field(default=40, ge=0)
+    demo_geocode_daily_budget: int = Field(default=20, ge=0)
+    demo_solver_time_limit_s: int = Field(default=5, ge=1, le=30)
+    # Row caps per workspace (keep the free-tier database from filling up).
+    demo_max_deliveries: int = Field(default=300, ge=1)
+    demo_max_plans: int = Field(default=40, ge=1)
+    demo_max_vehicles: int = Field(default=20, ge=1)
+    demo_max_drivers: int = Field(default=20, ge=1)
+    demo_max_warehouses: int = Field(default=10, ge=1)
+    demo_max_optimizations: int = Field(default=60, ge=1)  # per sandbox, cloned runs included
+    demo_switches_per_hour: int = Field(default=60, ge=1)  # owner ⇄ driver, per sandbox
+    max_deliveries_per_workspace: int = Field(default=5000, ge=1)
+    max_plans_per_workspace: int = Field(default=2000, ge=1)  # created in the last 30 days
+    max_vehicles_per_workspace: int = Field(default=200, ge=1)
+    max_drivers_per_workspace: int = Field(default=200, ge=1)
+    max_warehouses_per_workspace: int = Field(default=50, ge=1)
+    max_optimizations_per_day: int = Field(default=200, ge=1)
+
     enable_docs: bool = True
     log_level: str = "INFO"
     log_json: bool = False

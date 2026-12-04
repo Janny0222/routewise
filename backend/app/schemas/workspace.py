@@ -49,6 +49,7 @@ class WorkspaceOut(BaseModel):
     distance_unit: str
     role: Role
     created_at: datetime
+    demo_expires_at: datetime | None = None
 
 
 class WorkspaceSettingsOut(ORMModel):

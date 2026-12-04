@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response, status
 
-from app.api.deps import DbDep, require
+from app.api.deps import DbDep, SettingsDep, require
 from app.models import Driver, Vehicle, Warehouse
 from app.permissions import Permission
 from app.schemas.fleet import (
@@ -17,7 +17,7 @@ from app.schemas.fleet import (
     WarehouseOut,
     WarehouseUpdate,
 )
-from app.services import fleet
+from app.services import fleet, quotas
 from app.services.context import WorkspaceContext
 
 router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["fleet"])
@@ -36,7 +36,10 @@ async def list_warehouses(ctx: ReadCtx, db: DbDep) -> list[Warehouse]:
 
 
 @router.post("/warehouses", status_code=status.HTTP_201_CREATED, response_model=WarehouseOut)
-async def create_warehouse(data: WarehouseIn, ctx: WriteCtx, db: DbDep) -> Warehouse:
+async def create_warehouse(
+    data: WarehouseIn, ctx: WriteCtx, db: DbDep, settings: SettingsDep
+) -> Warehouse:
+    await quotas.check(db, ctx, settings, Warehouse)
     return await fleet.create_warehouse(db, ctx, data)
 
 
@@ -72,7 +75,8 @@ async def list_drivers(ctx: ReadCtx, db: DbDep) -> list[Driver]:
 
 
 @router.post("/drivers", status_code=status.HTTP_201_CREATED, response_model=DriverOut)
-async def create_driver(data: DriverIn, ctx: WriteCtx, db: DbDep) -> Driver:
+async def create_driver(data: DriverIn, ctx: WriteCtx, db: DbDep, settings: SettingsDep) -> Driver:
+    await quotas.check(db, ctx, settings, Driver)
     return await fleet.create_driver(db, ctx, data)
 
 
@@ -101,7 +105,10 @@ async def list_vehicles(ctx: ReadCtx, db: DbDep) -> list[Vehicle]:
 
 
 @router.post("/vehicles", status_code=status.HTTP_201_CREATED, response_model=VehicleOut)
-async def create_vehicle(data: VehicleIn, ctx: WriteCtx, db: DbDep) -> Vehicle:
+async def create_vehicle(
+    data: VehicleIn, ctx: WriteCtx, db: DbDep, settings: SettingsDep
+) -> Vehicle:
+    await quotas.check(db, ctx, settings, Vehicle)
     return await fleet.create_vehicle(db, ctx, data)
 
 

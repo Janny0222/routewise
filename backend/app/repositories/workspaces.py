@@ -21,6 +21,7 @@ async def get_membership(
                 Workspace.id == workspace_id,
                 WorkspaceMember.user_id == user_id,
                 Workspace.deleted_at.is_(None),
+                Workspace.demo_template_version.is_(None),
             )
         )
     ).first()
@@ -33,7 +34,11 @@ async def list_for_user(
     base = (
         select(Workspace, WorkspaceMember.role)
         .join(WorkspaceMember, WorkspaceMember.workspace_id == Workspace.id)
-        .where(WorkspaceMember.user_id == user_id, Workspace.deleted_at.is_(None))
+        .where(
+            WorkspaceMember.user_id == user_id,
+            Workspace.deleted_at.is_(None),
+            Workspace.demo_template_version.is_(None),
+        )
     )
     total = await db.scalar(select(func.count()).select_from(base.subquery())) or 0
     rows = await db.execute(base.order_by(Workspace.name, Workspace.id).offset(offset).limit(limit))

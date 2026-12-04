@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { SampleBadge } from '@/features/demo/SampleBadge'
 import { jobErrorLabels } from '@/features/notifications/copy'
 import {
   failureReasonLabels,
@@ -27,6 +28,11 @@ export function DeliveriesSection({ workspaceId, range }: Props) {
       ) : (
         data && (
           <div className="grid gap-6">
+            {data.includes_sample && (
+              <div>
+                <SampleBadge />
+              </div>
+            )}
             <KpiList
               label="Delivery figures"
               items={[
@@ -67,60 +73,67 @@ export function FleetSection({ workspaceId, range, currency }: Props) {
         <Empty>{NO_ROUTES}</Empty>
       ) : (
         data && (
-          <Table aria-label="Planned use per vehicle">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Vehicle</TableHead>
-                <TableHead className="text-right">Routes</TableHead>
-                <TableHead className="text-right">Stops</TableHead>
-                <TableHead className="text-right">Planned distance</TableHead>
-                <TableHead className="text-right">Planned time</TableHead>
-                <TableHead className="text-right">Avg. load</TableHead>
-                <TableHead className="text-right">Est. cost</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.vehicles.map((v) => (
-                <TableRow key={v.vehicle_id ?? v.name}>
-                  <TableCell className="font-medium">{v.name}</TableCell>
+          <div className="grid gap-4">
+            {data.includes_sample && (
+              <div>
+                <SampleBadge />
+              </div>
+            )}
+            <Table aria-label="Planned use per vehicle">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Vehicle</TableHead>
+                  <TableHead className="text-right">Routes</TableHead>
+                  <TableHead className="text-right">Stops</TableHead>
+                  <TableHead className="text-right">Planned distance</TableHead>
+                  <TableHead className="text-right">Planned time</TableHead>
+                  <TableHead className="text-right">Avg. load</TableHead>
+                  <TableHead className="text-right">Est. cost</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.vehicles.map((v) => (
+                  <TableRow key={v.vehicle_id ?? v.name}>
+                    <TableCell className="font-medium">{v.name}</TableCell>
+                    <TableCell className="text-right font-mono tabular-nums">
+                      {v.routes}
+                      {v.completed_routes > 0 && (
+                        <span className="text-muted-foreground"> ({v.completed_routes} done)</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right font-mono tabular-nums">{v.stops}</TableCell>
+                    <TableCell className="text-right font-mono tabular-nums">{formatDistance(v.planned_distance_m)}</TableCell>
+                    <TableCell className="text-right font-mono tabular-nums">{formatDuration(v.planned_duration_s)}</TableCell>
+                    <TableCell className="text-right font-mono tabular-nums">
+                      {v.avg_load_pct === null ? '—' : `${Math.round(v.avg_load_pct)}%`}
+                    </TableCell>
+                    <TableCell className="text-right font-mono tabular-nums">
+                      {formatMoney(v.estimated_cost_centavos, currency)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+              <TableFooter>
+                <TableRow>
+                  <TableCell className="font-semibold">All vehicles</TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">{data.totals.routes}</TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">{data.totals.stops}</TableCell>
                   <TableCell className="text-right font-mono tabular-nums">
-                    {v.routes}
-                    {v.completed_routes > 0 && (
-                      <span className="text-muted-foreground"> ({v.completed_routes} done)</span>
-                    )}
+                    {formatDistance(data.totals.planned_distance_m)}
                   </TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">{v.stops}</TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">{formatDistance(v.planned_distance_m)}</TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">{formatDuration(v.planned_duration_s)}</TableCell>
                   <TableCell className="text-right font-mono tabular-nums">
-                    {v.avg_load_pct === null ? '—' : `${Math.round(v.avg_load_pct)}%`}
+                    {formatDuration(data.totals.planned_duration_s)}
                   </TableCell>
                   <TableCell className="text-right font-mono tabular-nums">
-                    {formatMoney(v.estimated_cost_centavos, currency)}
+                    {data.totals.avg_load_pct === null ? '—' : `${Math.round(data.totals.avg_load_pct)}%`}
+                  </TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">
+                    {formatMoney(data.totals.estimated_cost_centavos, currency)}
                   </TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-            <TableFooter>
-              <TableRow>
-                <TableCell className="font-semibold">All vehicles</TableCell>
-                <TableCell className="text-right font-mono tabular-nums">{data.totals.routes}</TableCell>
-                <TableCell className="text-right font-mono tabular-nums">{data.totals.stops}</TableCell>
-                <TableCell className="text-right font-mono tabular-nums">
-                  {formatDistance(data.totals.planned_distance_m)}
-                </TableCell>
-                <TableCell className="text-right font-mono tabular-nums">
-                  {formatDuration(data.totals.planned_duration_s)}
-                </TableCell>
-                <TableCell className="text-right font-mono tabular-nums">
-                  {data.totals.avg_load_pct === null ? '—' : `${Math.round(data.totals.avg_load_pct)}%`}
-                </TableCell>
-                <TableCell className="text-right font-mono tabular-nums">
-                  {formatMoney(data.totals.estimated_cost_centavos, currency)}
-                </TableCell>
-              </TableRow>
-            </TableFooter>
-          </Table>
+              </TableFooter>
+            </Table>
+          </div>
         )
       )}
     </ReportSection>
