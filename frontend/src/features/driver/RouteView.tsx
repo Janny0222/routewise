@@ -7,6 +7,7 @@ import { FormAlert } from '@/features/auth/FormAlert'
 import { EstimateNote } from '@/features/planner/ResultsPanel'
 import { errorMessage } from '@/lib/api/errors'
 import type { DriverRoute } from '@/lib/api/types'
+import { SampleBadge } from '@/features/demo/SampleBadge'
 import { formatDistance, formatDuration, formatPlanDate, routeStatusLabels } from '@/lib/labels'
 import { driverApi, driverKeys, type StopUpdate } from './api'
 import { StopCard } from './StopCard'
@@ -36,6 +37,11 @@ export function RouteView({ workspaceId, route, timeZone }: { workspaceId: strin
               {route.plan_date ? ` · ${formatPlanDate(route.plan_date)}` : ''}
             </p>
             {route.driver_name && <p className="text-sm">{route.driver_name}</p>}
+            {route.sample && (
+              <div className="mt-1.5">
+                <SampleBadge label="Sample history" />
+              </div>
+            )}
           </div>
           <span className="bg-muted rounded-full px-2.5 py-1 text-xs font-semibold">{routeStatusLabels[route.status]}</span>
         </div>

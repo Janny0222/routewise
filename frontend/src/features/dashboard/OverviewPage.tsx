@@ -31,13 +31,14 @@ type Step = { title: string; detail: string; to?: string }
 export function OverviewPage() {
   const workspace = useCurrentWorkspace()
   const me = useMe()
+  const guest = me.data?.user.is_guest === true
   const firstName = me.data?.user.full_name.trim().split(/\s+/)[0] ?? ''
 
   const steps: Step[] = [
     {
       title: 'Invite your team',
       detail: 'Add dispatchers, drivers and viewers. They join with the role you choose.',
-      to: canManageMembers(workspace.role) ? workspacePath(workspace.id, 'settings/members') : undefined,
+      to: canManageMembers(workspace.role) && !guest ? workspacePath(workspace.id, 'settings/members') : undefined,
     },
     {
       title: 'Add your depot',

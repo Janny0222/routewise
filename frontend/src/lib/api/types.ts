@@ -23,6 +23,7 @@ export type InvitationCreated = Schemas['InvitationCreated']
 export type LoginInput = Schemas['LoginIn']
 export type RegisterInput = Schemas['RegisterIn']
 export type ResetPasswordInput = Schemas['ResetPasswordIn']
+export type DemoStart = Schemas['DemoStartOut']
 
 // Fleet & deliveries (Phase 4)
 export type Warehouse = Schemas['WarehouseOut']

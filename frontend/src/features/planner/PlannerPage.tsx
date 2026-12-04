@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FormAlert } from '@/features/auth/FormAlert'
 import { deliveriesApi, needsLocation, useDeliverySummary } from '@/features/deliveries/api'
+import { SampleBadge } from '@/features/demo/SampleBadge'
 import { useVehicles, useWarehouses } from '@/features/fleet/queries'
 import { useCurrentWorkspace } from '@/features/workspaces/context'
 import { workspacePath } from '@/layouts/nav-items'
@@ -290,7 +291,10 @@ export function PlannerPage() {
       >
         <div className="flex items-start gap-2 border-b p-4">
           <div className="min-w-0 flex-1">
-            <h1 className="text-lg font-bold tracking-tight">Route planner</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg font-bold tracking-tight">Route planner</h1>
+              {plan.data?.sample && <SampleBadge label="Sample history" />}
+            </div>
             <p className="text-muted-foreground mt-0.5 text-xs" inert={!store.panelOpen}>
               Pick a depot, deliveries and vehicles, then optimize. Results are the best found in the time limit.
             </p>

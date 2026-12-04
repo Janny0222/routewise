@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { SampleBadge } from '@/features/demo/SampleBadge'
 import { jobErrorLabels } from '@/features/notifications/copy'
 import {
   failureReasonLabels,
@@ -27,6 +28,11 @@ export function DeliveriesSection({ workspaceId, range }: Props) {
       ) : (
         data && (
           <div className="grid gap-6">
+            {data.includes_sample && (
+              <div>
+                <SampleBadge />
+              </div>
+            )}
             <KpiList
               label="Delivery figures"
               items={[

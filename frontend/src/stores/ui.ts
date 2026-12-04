@@ -9,10 +9,13 @@ type UiState = {
   commandOpen: boolean
   /** True right after the user signs out on purpose (not persisted). */
   signedOut: boolean
+  /** The session that just ended was a demo guest's (not persisted). */
+  demoExpired: boolean
   setTheme: (theme: ThemePreference) => void
   setLastWorkspaceId: (id: string | null) => void
   setCommandOpen: (open: boolean) => void
   setSignedOut: (value: boolean) => void
+  setDemoExpired: (value: boolean) => void
 }
 
 /** Per-browser conveniences only. Nothing here is a source of truth for data. */
@@ -32,10 +35,12 @@ export const useUiStore = create<UiState>()(
       lastWorkspaceId: null,
       commandOpen: false,
       signedOut: false,
+      demoExpired: false,
       setTheme: (theme) => set({ theme }),
       setLastWorkspaceId: (lastWorkspaceId) => set({ lastWorkspaceId }),
       setCommandOpen: (commandOpen) => set({ commandOpen }),
       setSignedOut: (signedOut) => set({ signedOut }),
+      setDemoExpired: (demoExpired) => set({ demoExpired }),
     }),
     {
       name: 'routewise-ui',
