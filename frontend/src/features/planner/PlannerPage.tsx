@@ -236,7 +236,7 @@ export function PlannerPage() {
           }))
 
   return (
-    <div className="fixed inset-x-0 top-14 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-0">
+    <div className="fixed inset-x-0 top-[calc(3.5rem+var(--demo-banner-h,0px))] bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-0">
       <Suspense fallback={<Skeleton className="h-full w-full rounded-none" />}>
         <PlannerMap
           depot={depot ? { lng: depot.lng as number, lat: depot.lat as number, name: depot.name } : null}

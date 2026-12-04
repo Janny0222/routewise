@@ -35,6 +35,8 @@ services:
       # Local dev only: the end-to-end suite signs up a dozen users within a minute.
       # Deployed environments keep the default (5 per minute per IP).
       REGISTRATIONS_PER_MIN: "40"
+      # Same for demo sandboxes (deployed default: 3 per hour per IP).
+      DEMO_PER_HOUR: "50"
     ports:
       - "8000:8000"
 

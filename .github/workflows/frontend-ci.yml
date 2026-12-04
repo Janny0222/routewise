@@ -50,5 +50,57 @@ jobs:
       - name: Build
         run: npm run build
 
-  # End-to-end tests (e2e/) need the API and Postgres; they run locally for now:
-  #   docker compose up -d && cd frontend && npm run e2e
+      - name: Initial JS within budget
+        run: npm run check:bundle
+
+  # End-to-end against the real stack: Postgres + the API in Docker, Vite in front.
+  # No backend/.env here, so the API uses the labelled straight-line router (no keys).
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Start Postgres and the API
+        working-directory: .
+        run: docker compose up -d --build
+
+      - name: Wait for the API
+        working-directory: .
+        run: |
+          for i in $(seq 1 90); do
+            curl -fsS http://localhost:8000/readyz && exit 0
+            sleep 2
+          done
+          docker compose logs backend
+          exit 1
+
+      - name: Install
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: npx playwright test
+
+      - name: API logs
+        if: failure()
+        working-directory: .
+        run: docker compose logs backend
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: frontend/test-results
+          retention-days: 7
