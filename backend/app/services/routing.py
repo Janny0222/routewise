@@ -26,6 +26,7 @@ from app.integrations.routing.base import (
 )
 from app.models import RoutingPairCache, RoutingRouteCache
 from app.services import usage
+from app.services.sandbox import is_demo_sandbox
 
 log = structlog.get_logger(__name__)
 
@@ -39,11 +40,20 @@ class RoutingGateway:
     # --- helpers -----------------------------------------------------------------
 
     async def _check_budget(self, workspace_id: UUID, endpoint: str) -> None:
+        demo = await is_demo_sandbox(self.db, workspace_id)
         if endpoint == "matrix":
-            per_ws = self.settings.routing_matrix_workspace_daily_budget
+            per_ws = (
+                self.settings.demo_routing_matrix_daily_budget
+                if demo
+                else self.settings.routing_matrix_workspace_daily_budget
+            )
             overall = self.settings.routing_matrix_daily_budget
         else:
-            per_ws = self.settings.routing_directions_workspace_daily_budget
+            per_ws = (
+                self.settings.demo_routing_directions_daily_budget
+                if demo
+                else self.settings.routing_directions_workspace_daily_budget
+            )
             overall = self.settings.routing_directions_daily_budget
         name = self.provider.name
         if (

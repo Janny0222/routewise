@@ -124,6 +124,25 @@ describe('/demo start', () => {
     expect(posts).toBe(1)
   })
 
+  it.each([
+    ['owner', 'overview', 'Overview page'],
+    ['driver', 'my-route', 'My route page'],
+  ] as const)('reopens a live sandbox as the %s without starting another', async (role, page, text) => {
+    let posts = 0
+    server.use(
+      http.post(apiUrl('/demo'), () => {
+        posts += 1
+        return HttpResponse.json({ ...asGuest(), workspace_id: ws.id }, { status: 201 })
+      }),
+      ...workspaceHandlers(() => role),
+    )
+    const { router } = renderRoutes(startRoutes, { initialEntries: ['/demo'], me: asGuest(role) })
+
+    expect(await screen.findByText(text)).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(`/w/${ws.id}/${page}`)
+    expect(posts).toBe(0)
+  })
+
   it('shows preparing while the template builds', async () => {
     demoTimings.maxPreparingWaitMs = 300
     let posts = 0

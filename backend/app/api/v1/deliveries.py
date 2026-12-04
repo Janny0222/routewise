@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response, UploadFile, status
 from pydantic import BaseModel
 
-from app.api.deps import DbDep, PageDep, require
+from app.api.deps import DbDep, PageDep, SettingsDep, require
 from app.domain import DeliveryStatus, LocationStatus, Priority
 from app.models import Delivery, DeliveryStatusHistory
 from app.permissions import Permission
@@ -19,7 +19,7 @@ from app.schemas.delivery import (
     LocationIn,
     StatusHistoryOut,
 )
-from app.services import csv_import
+from app.services import csv_import, quotas
 from app.services import deliveries as service
 from app.services.context import WorkspaceContext
 
@@ -106,8 +106,12 @@ async def import_preview(file: UploadFile, ctx: WriteCtx, db: DbDep) -> CsvPrevi
 
 
 @router.post("/import", response_model=CsvImportOut)
-async def import_deliveries(file: UploadFile, ctx: WriteCtx, db: DbDep) -> CsvImportOut:
+async def import_deliveries(
+    file: UploadFile, ctx: WriteCtx, db: DbDep, settings: SettingsDep
+) -> CsvImportOut:
     results = await csv_import.validate(db, ctx, await file.read(csv_import.MAX_BYTES + 1))
+    valid = sum(1 for r in results if not r.errors and r.parsed is not None)
+    await quotas.check(db, ctx, settings, Delivery, adding=valid)
     created = await csv_import.import_rows(db, ctx, results)
     return CsvImportOut(
         rows=[CsvRowOut(**r.to_json()) for r in results],
@@ -117,7 +121,10 @@ async def import_deliveries(file: UploadFile, ctx: WriteCtx, db: DbDep) -> CsvIm
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=DeliveryOut)
-async def create_delivery(data: DeliveryIn, ctx: WriteCtx, db: DbDep) -> Delivery:
+async def create_delivery(
+    data: DeliveryIn, ctx: WriteCtx, db: DbDep, settings: SettingsDep
+) -> Delivery:
+    await quotas.check(db, ctx, settings, Delivery)
     return await service.create_delivery(db, ctx, data)
 
 

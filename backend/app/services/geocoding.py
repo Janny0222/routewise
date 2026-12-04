@@ -24,6 +24,7 @@ from app.integrations.geocoding.base import GeocodeCandidate, GeocodingProvider,
 from app.models import ApiUsageDaily, Delivery, GeocodingCache
 from app.services.context import WorkspaceContext
 from app.services.deliveries import ensure_editable, get_delivery
+from app.services.sandbox import is_demo_sandbox
 
 ENDPOINT = "search"
 _RESULT_LIMIT = 5
@@ -112,8 +113,13 @@ class GeocodingGateway:
             return GeocodeResult([GeocodeCandidate.from_json(c) for c in cached.results], True)
 
         workspace_used = await self._used_today(now.date(), workspace_id)
+        share = (
+            self.settings.demo_geocode_daily_budget
+            if await is_demo_sandbox(self.db, workspace_id)
+            else self.settings.geocode_workspace_daily_budget
+        )
         if (
-            workspace_used >= self.settings.geocode_workspace_daily_budget
+            workspace_used >= share
             or await self._used_today(now.date()) >= self.settings.geocode_daily_budget
         ):
             raise AppError(

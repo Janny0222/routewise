@@ -15,6 +15,8 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.errors import AppError
+from app.core.rate_limit import FixedWindowLimiter
 from app.demo import clone as clone_module
 from app.demo.purge import purge_expired
 from app.demo.template import ensure_template
@@ -22,6 +24,7 @@ from app.domain import JobStatus
 from app.integrations.routing.estimate import EstimateRouter
 from app.models import OptimizationJob, User, Workspace
 from app.services.optimization_jobs import run_one_job
+from app.services.routing import RoutingGateway
 from tests.conftest import create_workspace, csrf_headers, make_client, register
 
 SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
@@ -238,17 +241,6 @@ async def test_demo_rate_limited_per_ip(app: FastAPI, template: UUID) -> None:
     assert other_ip == 201
 
 
-async def test_demo_busy_at_cap(app: FastAPI, template: UUID) -> None:
-    app.state.settings = app.state.settings.model_copy(update={"demo_max_live": 1})
-    async with make_client(app) as first, make_client(app) as second:
-        ok = await start(first, ip="198.51.100.20")
-        busy = await start(second, ip="198.51.100.21")
-
-    assert ok.status_code == 201
-    assert busy.status_code == 503
-    assert busy.json()["error"]["code"] == "DEMO_BUSY"
-
-
 async def test_demo_preparing_while_template_incomplete(
     client: AsyncClient, template: UUID, db_session: AsyncSession
 ) -> None:
@@ -344,3 +336,188 @@ async def test_visitor_optimize_runs_solver(
     async with sessions() as db:
         done = await db.get(OptimizationJob, UUID(job.json()["id"]))
         assert done is not None and done.status == JobStatus.COMPLETED
+
+
+# --- Security review (Phase 8, Task 8) -------------------------------------------------
+
+
+async def test_demo_refuses_cross_site_posts(client: AsyncClient, template: UUID) -> None:
+    async def post(headers: dict[str, str]) -> int:
+        response = await client.post(
+            "/api/v1/demo",
+            headers={"x-routewise-client-ip": "203.0.113.50", "x-proxy-secret": PROXY_SECRET}
+            | headers,
+        )
+        return response.status_code
+
+    cross_site = await post({"sec-fetch-site": "cross-site"})
+    foreign_origin = await post({"origin": "https://evil.example"})
+    same_origin = await post({"sec-fetch-site": "same-origin", "origin": "http://localhost:5173"})
+
+    assert (cross_site, foreign_origin, same_origin) == (403, 403, 201)
+
+
+async def test_demo_recycles_oldest_sandbox_at_cap(
+    app: FastAPI, template: UUID, db_session: AsyncSession
+) -> None:
+    app.state.settings = app.state.settings.model_copy(update={"demo_max_live": 1})
+    async with make_client(app) as first, make_client(app) as second:
+        old = UUID((await start(first, ip="198.51.100.40")).json()["workspace_id"])
+        response = await start(second, ip="198.51.100.41")
+
+    db_session.expire_all()
+    assert response.status_code == 201
+    assert await db_session.get(Workspace, old) is None
+
+
+async def test_demo_busy_past_global_hourly_cap(app: FastAPI, template: UUID) -> None:
+    app.state.limiters["demo_global"] = FixedWindowLimiter(1, 3600)
+    async with make_client(app) as first, make_client(app) as second:
+        ok = await start(first, ip="198.51.100.50")
+        busy = await start(second, ip="198.51.100.51")
+
+    assert ok.status_code == 201
+    assert busy.status_code == 503
+    assert busy.json()["error"]["code"] == "DEMO_BUSY"
+
+
+async def test_waiting_for_the_template_does_not_use_up_the_rate_limit(
+    client: AsyncClient, template: UUID, db_session: AsyncSession
+) -> None:
+    ws = await db_session.get(Workspace, template)
+    assert ws is not None
+    ready_at = ws.demo_ready_at
+    ws.demo_ready_at = None
+    await db_session.commit()
+    waits = [(await start(client, ip="198.51.100.60")).status_code for _ in range(4)]
+    ws.demo_ready_at = ready_at
+    await db_session.commit()
+
+    assert waits == [503] * 4
+    assert (await start(client, ip="198.51.100.60")).status_code == 201
+
+
+async def test_demo_sandboxes_get_small_provider_budgets(
+    app: FastAPI, client: AsyncClient, template: UUID, db_session: AsyncSession
+) -> None:
+    sandbox = UUID((await start(client)).json()["workspace_id"])
+    tight = app.state.settings.model_copy(
+        update={
+            "demo_routing_matrix_daily_budget": 0,
+            "demo_routing_directions_daily_budget": 0,
+            "demo_geocode_daily_budget": 0,
+        }
+    )
+    app.state.settings = tight
+    gateway = RoutingGateway(db_session, EstimateRouter(), tight)
+
+    with pytest.raises(AppError) as matrix:
+        await gateway._check_budget(sandbox, "matrix")
+    await gateway._check_budget(template, "matrix")  # a non-sandbox keeps its share
+    geocode = await client.post(
+        f"/api/v1/workspaces/{sandbox}/geocode",
+        json={"query": "SM Megamall"},
+        headers=csrf_headers(client),
+    )
+
+    assert matrix.value.code == "ROUTING_BUDGET_EXHAUSTED"
+    assert geocode.status_code == 503
+    assert geocode.json()["error"]["code"] == "GEOCODING_BUDGET_EXHAUSTED"
+
+
+async def _plan(client: AsyncClient, sandbox: str, name: str, codes: tuple[str, ...]) -> str:
+    deliveries = (
+        await client.get(
+            f"/api/v1/workspaces/{sandbox}/deliveries",
+            params={"status": "pending", "page_size": 5},
+        )
+    ).json()["items"]
+    vehicles = (await client.get(f"/api/v1/workspaces/{sandbox}/vehicles")).json()
+    depot = (await client.get(f"/api/v1/workspaces/{sandbox}/warehouses")).json()[0]
+    plan = await client.post(
+        f"/api/v1/workspaces/{sandbox}/route-plans",
+        json={
+            "name": name,
+            "warehouse_id": depot["id"],
+            "delivery_ids": [d["id"] for d in deliveries],
+            "vehicle_ids": [v["id"] for v in vehicles if v["code"] in codes],
+            "allow_drops": True,
+        },
+        headers=csrf_headers(client),
+    )
+    assert plan.status_code == 201, plan.text
+    return str(plan.json()["id"])
+
+
+async def test_one_queued_job_per_workspace_and_short_demo_solves(
+    client: AsyncClient, template: UUID, db_session: AsyncSession
+) -> None:
+    sandbox = (await start(client)).json()["workspace_id"]
+    patched = await client.patch(
+        f"/api/v1/workspaces/{sandbox}/settings",
+        json={"solver_time_limit_s": 30},
+        headers=csrf_headers(client),
+    )
+    first = await _plan(client, sandbox, "First", ("VAN2",))
+    second = await _plan(client, sandbox, "Second", ("TRK1",))
+    h = csrf_headers(client)
+
+    one = await client.post(
+        f"/api/v1/workspaces/{sandbox}/route-plans/{first}/optimize",
+        headers={**h, "Idempotency-Key": "first"},
+    )
+    two = await client.post(
+        f"/api/v1/workspaces/{sandbox}/route-plans/{second}/optimize",
+        headers={**h, "Idempotency-Key": "second"},
+    )
+
+    assert patched.status_code == 200, patched.text
+    assert one.status_code == 202, one.text
+    assert two.status_code == 409
+    assert two.json()["error"]["code"] == "JOB_ACTIVE"
+    job = await db_session.get(OptimizationJob, UUID(one.json()["id"]))
+    assert job is not None and job.solver_params["time_limit_s"] <= 5
+
+
+async def test_demo_sandbox_row_caps(app: FastAPI, client: AsyncClient, template: UUID) -> None:
+    sandbox = (await start(client)).json()["workspace_id"]
+    app.state.settings = app.state.settings.model_copy(update={"demo_max_vehicles": 5})
+
+    response = await client.post(
+        f"/api/v1/workspaces/{sandbox}/vehicles",
+        json={
+            "name": "Van 9",
+            "code": "VAN9",
+            "type": "van",
+            "capacity_kg": "500",
+            "km_per_liter": "9",
+        },
+        headers=csrf_headers(client),
+    )
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "WORKSPACE_LIMIT_REACHED"
+
+
+async def test_workspace_row_caps_apply_to_real_workspaces(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    await register(client, email="caps@example.com")
+    ws = (await create_workspace(client))["id"]
+    app.state.settings = app.state.settings.model_copy(update={"max_vehicles_per_workspace": 1})
+    h = csrf_headers(client)
+
+    def vehicle(code: str) -> dict[str, str]:
+        return {
+            "name": code,
+            "code": code,
+            "type": "van",
+            "capacity_kg": "500",
+            "km_per_liter": "9",
+        }
+
+    one = await client.post(f"/api/v1/workspaces/{ws}/vehicles", json=vehicle("A1"), headers=h)
+    two = await client.post(f"/api/v1/workspaces/{ws}/vehicles", json=vehicle("A2"), headers=h)
+
+    assert one.status_code == 201, one.text
+    assert two.status_code == 409

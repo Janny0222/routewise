@@ -27,6 +27,7 @@ from app.core.config import Settings
 from app.core.errors import AppError, conflict, not_found
 from app.db.base import new_id
 from app.domain import (
+    ACTIVE_JOB_STATUSES,
     DISPATCHED_PLAN_STATUSES,
     EDITABLE_DELIVERY_STATUSES,
     GeometrySource,
@@ -125,6 +126,19 @@ async def submit(
         raise conflict("PLAN_PUBLISHED", "Published plans can't be changed — unpublish first.")
     if await route_plans.has_active_job(db, plan.id):
         raise conflict("JOB_ACTIVE", "This plan is already being optimized.")
+    # One free worker serves everyone: a workspace queues one job at a time, so no
+    # single team (or demo visitor) can fill the queue.
+    busy = await db.scalar(
+        select(OptimizationJob.id).where(
+            OptimizationJob.workspace_id == ctx.workspace.id,
+            OptimizationJob.status.in_(ACTIVE_JOB_STATUSES),
+        )
+    )
+    if busy is not None:
+        raise conflict(
+            "JOB_ACTIVE",
+            "Another plan in this workspace is being optimized. Try again when it ends.",
+        )
     delivery_ids, vehicle_ids = await route_plans.selection(db, plan)
     await route_plans.check_selection(
         db, ctx, settings, plan.warehouse_id, delivery_ids, vehicle_ids
@@ -133,6 +147,8 @@ async def submit(
     limit = min(
         ws_settings.solver_time_limit_s if ws_settings else 10, settings.solver_max_time_limit_s
     )
+    if ctx.workspace.demo_expires_at is not None:
+        limit = min(limit, settings.demo_solver_time_limit_s)
     job = OptimizationJob(
         workspace_id=ctx.workspace.id,
         route_plan_id=plan.id,

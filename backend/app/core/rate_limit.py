@@ -6,6 +6,7 @@ Redis behind the same `hit()` interface.
 """
 
 import hmac
+import ipaddress
 import math
 import time
 from collections.abc import Awaitable, Callable
@@ -65,8 +66,20 @@ def client_ip(request: Request) -> str:
         expected = settings.proxy_secret.get_secret_value().encode()
         forwarded = request.headers.get(settings.client_ip_header)
         if forwarded and hmac.compare_digest(presented, expected):
-            return forwarded.strip()
-    return request.client.host if request.client else "unknown"
+            return _bucket(forwarded.strip())
+    return _bucket(request.client.host) if request.client else "unknown"
+
+
+def _bucket(ip: str) -> str:
+    """One key per IPv4 address, but per /64 for IPv6: anyone with IPv6 holds a whole
+    /64, so per-address keys would give them unlimited buckets."""
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if address.version == 6:
+        return str(ipaddress.ip_network(f"{address}/64", strict=False))
+    return ip
 
 
 def rate_limit(

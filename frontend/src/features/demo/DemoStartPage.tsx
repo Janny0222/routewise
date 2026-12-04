@@ -73,7 +73,8 @@ export function DemoStartPage() {
     }
   }, [navigate, startDemo])
 
-  const guestWorkspace = me.data?.user.is_guest ? me.data.memberships[0]?.workspace_id : undefined
+  const guestMembership = me.data?.user.is_guest ? me.data.memberships[0] : undefined
+  const guestWorkspace = guestMembership?.workspace_id
 
   useEffect(() => {
     alive.current = true
@@ -87,9 +88,11 @@ export function DemoStartPage() {
     }
   }, [me.isPending, guestWorkspace, run])
 
-  // Already in a live sandbox (the portfolio link clicked twice): reopen it.
+  // Already in a live sandbox (the portfolio link clicked twice): reopen it, as whoever
+  // the visitor last switched to.
   if (guestWorkspace && start.isIdle) {
-    return <Navigate to={workspacePath(guestWorkspace, 'overview')} replace />
+    const page = guestMembership?.role === 'driver' ? 'my-route' : 'overview'
+    return <Navigate to={workspacePath(guestWorkspace, page)} replace />
   }
 
   const text =

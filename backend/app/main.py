@@ -60,6 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "forgot_password": FixedWindowLimiter(settings.password_resets_per_15min, 15 * 60),
         "geocode": FixedWindowLimiter(settings.geocode_requests_per_min, 60),
         "demo": FixedWindowLimiter(settings.demo_per_hour, 3600),
+        "demo_global": FixedWindowLimiter(settings.demo_global_per_hour, 3600),
     }
 
     register_exception_handlers(app)
