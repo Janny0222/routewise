@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { meQueryKey } from '@/features/auth/queries'
+import { workspaceKeys } from '@/features/workspaces/queries'
 import { api } from '@/lib/api/client'
 import { ApiError } from '@/lib/api/errors'
 import type { DemoStart, Me } from '@/lib/api/types'
@@ -62,15 +63,25 @@ async function switchDemoUser(): Promise<Me> {
   return data
 }
 
-function adopt(queryClient: ReturnType<typeof useQueryClient>, me: Me) {
+type Client = ReturnType<typeof useQueryClient>
+
+/**
+ * The other demo user of the same sandbox is now signed in. Everything cached is that
+ * sandbox's data, so mark it stale without refetching: pages refetch when the new
+ * role mounts them, and the page still on screen (an owner's reports) doesn't refetch
+ * as a driver, who can't read them. Only the workspace is refetched now: its role changed.
+ */
+export function refreshForSwitchedUser(queryClient: Client, workspaceId: string): void {
+  void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me', refetchType: 'none' })
+  void queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(workspaceId), exact: true })
+}
+
+function adopt(queryClient: Client, me: Me) {
   const ui = useUiStore.getState()
   ui.setSignedOut(false)
   ui.setDemoExpired(false)
   const next: Me = { user: me.user, memberships: me.memberships }
   queryClient.setQueryData(meQueryKey, next)
-  // A different user now: nothing cached for the previous one is valid. Reset (not
-  // remove) so pages still on screen refetch as the new user, e.g. the workspace role.
-  void queryClient.resetQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
 }
 
 /** Create a sandbox and sign in as its guest owner. */
@@ -78,15 +89,23 @@ export function useStartDemo() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: startDemo,
-    onSuccess: (me) => adopt(queryClient, me),
+    onSuccess: (me) => {
+      adopt(queryClient, me)
+      // A brand-new user: nothing cached before belongs to them.
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
+    },
   })
 }
 
-/** Swap between the sandbox's owner and its driver. */
+/** Swap between the sandbox's owner and its driver (see `refreshForSwitchedUser`). */
 export function useSwitchDemoUser() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: switchDemoUser,
-    onSuccess: (me) => adopt(queryClient, me),
+    onSuccess: (me) => {
+      adopt(queryClient, me)
+      const workspaceId = me.memberships[0]?.workspace_id
+      if (workspaceId) refreshForSwitchedUser(queryClient, workspaceId)
+    },
   })
 }
