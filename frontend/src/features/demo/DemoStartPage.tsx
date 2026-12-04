@@ -12,6 +12,7 @@ type Phase =
   | { kind: 'waking' }
   | { kind: 'preparing' }
   | { kind: 'busy' }
+  | { kind: 'unavailable' }
   | { kind: 'asleep' }
   | { kind: 'error'; message: string }
 
@@ -22,11 +23,15 @@ const copy: Record<Exclude<Phase['kind'], 'error'>, { title: string; detail: str
   },
   preparing: {
     title: 'Preparing the demo company…',
-    detail: 'The real optimizer is planning MetroSwift’s sample week. Almost there.',
+    detail: 'The real optimizer is planning MetroSwift’s sample week. This can take a minute or two.',
   },
   busy: {
     title: 'The demo is busy right now. Try again in a few minutes.',
-    detail: 'As many demo workspaces are open as this free server can hold.',
+    detail: 'Many visitors started a demo in the last hour, and this free server takes a limited number.',
+  },
+  unavailable: {
+    title: 'The demo is temporarily unavailable.',
+    detail: "The demo company couldn't be prepared. Try again later.",
   },
   asleep: {
     title: "The demo server didn't wake up.",
@@ -53,6 +58,7 @@ export function DemoStartPage() {
     setPhase({ kind: 'waking' })
     try {
       await waitForBackend()
+      const giveUpAt = Date.now() + demoTimings.preparingGiveUpMs
       for (;;) {
         try {
           const created = await startDemo()
@@ -60,6 +66,10 @@ export function DemoStartPage() {
           return
         } catch (error) {
           if (!isApiError(error) || error.code !== 'DEMO_PREPARING') throw error
+          if (Date.now() >= giveUpAt) {
+            if (alive.current) setPhase({ kind: 'unavailable' })
+            return
+          }
           if (alive.current) setPhase({ kind: 'preparing' })
           const askedMs = Number(error.details.retry_after_s ?? 10) * 1000
           await sleep(Math.min(askedMs, demoTimings.maxPreparingWaitMs))
@@ -97,7 +107,7 @@ export function DemoStartPage() {
 
   const text =
     phase.kind === 'error' ? { title: "Couldn't start the demo.", detail: phase.message } : copy[phase.kind]
-  const failed = phase.kind === 'busy' || phase.kind === 'asleep' || phase.kind === 'error'
+  const failed = ['busy', 'asleep', 'unavailable', 'error'].includes(phase.kind)
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-4 py-10">

@@ -63,6 +63,8 @@ class FleetRow(BaseModel):
 class FleetReport(_Ranged):
     vehicles: list[FleetRow]
     totals: FleetRow
+    #: Some routes' outcomes (completed routes) were generated for the demo.
+    includes_sample: bool = False
 
 
 class Runs(BaseModel):

@@ -1574,6 +1574,11 @@ export interface components {
              */
             from: string;
             /**
+             * Includes Sample
+             * @default false
+             */
+            includes_sample?: boolean;
+            /**
              * To
              * Format: date
              */

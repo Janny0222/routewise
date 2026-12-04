@@ -61,6 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "geocode": FixedWindowLimiter(settings.geocode_requests_per_min, 60),
         "demo": FixedWindowLimiter(settings.demo_per_hour, 3600),
         "demo_global": FixedWindowLimiter(settings.demo_global_per_hour, 3600),
+        "demo_switch": FixedWindowLimiter(settings.demo_switches_per_hour, 3600),
     }
 
     register_exception_handlers(app)

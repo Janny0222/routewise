@@ -1573,6 +1573,11 @@
             "title": "From",
             "type": "string"
           },
+          "includes_sample": {
+            "default": false,
+            "title": "Includes Sample",
+            "type": "boolean"
+          },
           "to": {
             "format": "date",
             "title": "To",

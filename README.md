@@ -21,7 +21,7 @@ wake it; the page tells you what it's doing.
 |---|---|
 | Routes are solved by **Google OR-Tools** (capacitated vehicle routing with time windows) and re-checked by an independent validator; results say "best found in N s", never "optimal" | **Costs** come from workspace settings (fuel price, maintenance, driver pay) and each vehicle's km/L |
 | Distances, times and route lines come from **openrouteservice** road data; when that isn't available the app says "Straight-line estimate" and draws dashed lines | **Arrival times** are planned from road travel times; there's no live traffic and no GPS |
-| Delivered/failed outcomes are **what drivers recorded** in the app | The demo's **past week** of outcomes was generated for the demo and is labelled "Includes sample history" everywhere it shows; today's routes in the demo were optimized by OR-Tools |
+| Delivered/failed outcomes are **what drivers recorded** in the app | In the demo, **delivery outcomes were generated**: the past week's, and the first two stops of today's morning run. Reports, plans and driver routes that count them say "Includes sample history", and the demo banner says MetroSwift is a sample company. The demo's routes were optimized by OR-Tools |
 
 No generative AI is involved in routing.
 
@@ -32,11 +32,11 @@ No generative AI is involved in routing.
 - **Architecture:** a same-origin Cloudflare Pages proxy, the API and a Postgres-queue
   worker on Render, Neon Postgres. Diagrams in [docs/architecture.md](docs/architecture.md),
   security controls in [docs/security.md](docs/security.md).
-- **Tests:** 363 backend tests, 175 frontend unit/component tests, 12 Playwright end-to-end
+- **Tests:** 369 backend tests, 179 frontend unit/component tests, 12 Playwright end-to-end
   runs against the real stack, all in CI.
 - **Frontend budget:** initial JavaScript 202.5 KB gzipped (CI fails above 250 KB).
 - **Solver:** 30 stops / 5 vehicles in 10 s on 0.1 CPU, 65% shorter than the pick-order
-  baseline ([benchmark](#optimization-benchmark)).
+  baseline on a seeded problem with straight-line distances ([benchmark](#optimization-benchmark)).
 - **Demo cost:** one sandbox is about 210 KB of rows, so 100 live sandboxes stay far under
   Neon's free 0.5 GB. Sandboxes expire after 7 days.
 - **Free tier, zero cost:** Cloudflare Pages, Render free, Neon free, OpenFreeMap tiles,

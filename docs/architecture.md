@@ -110,8 +110,10 @@ sequenceDiagram
 
 - Clone: `backend/app/demo/clone.py` (one transaction, ids remapped, every date and
   timestamp shifted by the same number of days).
-- Sample outcomes are marked `route_stops.source = sample`; reports, plans and driver
-  routes say so ("Includes sample history").
+- Sample outcomes (the past week and the first two stops of today's run) are marked
+  `route_stops.source = sample`; reports, plans and driver routes that count them say so
+  ("Includes sample history"), and the demo banner names MetroSwift a sample company on
+  every page.
 - Guests can't sign in with a password, create workspaces, invite or manage members
   (`NoGuest` in `api/deps.py`).
 - Limits: 3 sandboxes per IP per hour and 30 per hour overall; at most 100 live, the oldest

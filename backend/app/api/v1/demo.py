@@ -139,6 +139,7 @@ async def switch(
     """Swap between the sandbox's guest owner and its guest driver."""
     if not user.is_guest:
         raise AppError(403, "GUEST_NOT_ALLOWED", "Not available outside the demo.")
+
     mine = select(WorkspaceMember.workspace_id).where(WorkspaceMember.user_id == user.id)
     other = await db.scalar(
         select(User)
@@ -155,6 +156,15 @@ async def switch(
     )
     if other is None:
         raise AppError(403, "GUEST_NOT_ALLOWED", "Not available in this workspace.")
+
+    # Each switch writes a refresh-token row: limit per sandbox (the owner and driver
+    # guests share one bucket), so a scripted loop can't fill the database.
+    sandbox = await db.scalar(mine.limit(1))
+
+    async def per_sandbox(_: Request) -> str:
+        return str(sandbox)
+
+    await rate_limit(request.app.state.limiters["demo_switch"], per_sandbox)(request)
     # The old guest session isn't revoked: its refresh cookie is scoped to /api/v1/auth
     # and never reaches this endpoint. The browser's cookies are replaced below, and
     # the purge removes both guests (and their tokens) with the sandbox.

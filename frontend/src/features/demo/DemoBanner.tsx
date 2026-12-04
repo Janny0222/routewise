@@ -48,7 +48,7 @@ export function DemoBanner({ workspace, expiresAt }: { workspace: Workspace; exp
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-4 gap-y-1">
         {asDriver ? (
           <p>
-            Viewing as driver ·{' '}
+            Viewing as driver · MetroSwift is a sample company. ·{' '}
             <Button variant="link" className="h-auto p-0" disabled={switchUser.isPending} onClick={onSwitch}>
               Switch back
             </Button>

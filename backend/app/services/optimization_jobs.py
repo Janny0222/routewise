@@ -60,7 +60,7 @@ from app.optimization.model import Vehicle as SolverVehicle
 from app.optimization.solver import solve
 from app.optimization.validator import ResultInvalid, validate
 from app.repositories import activity
-from app.services import route_plans
+from app.services import quotas, route_plans
 from app.services.context import WorkspaceContext
 from app.services.dispatch import fingerprint
 from app.services.notifications import notify
@@ -139,6 +139,7 @@ async def submit(
             "JOB_ACTIVE",
             "Another plan in this workspace is being optimized. Try again when it ends.",
         )
+    await quotas.check_optimizations(db, ctx, settings)
     delivery_ids, vehicle_ids = await route_plans.selection(db, plan)
     await route_plans.check_selection(
         db, ctx, settings, plan.warehouse_id, delivery_ids, vehicle_ids

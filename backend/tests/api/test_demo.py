@@ -521,3 +521,135 @@ async def test_workspace_row_caps_apply_to_real_workspaces(
 
     assert one.status_code == 201, one.text
     assert two.status_code == 409
+
+
+async def test_real_workspace_caps_count_only_open_deliveries(
+    app: FastAPI, client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """History must not lock a real tenant out: deleted and finished deliveries don't count."""
+    await register(client, email="history@example.com")
+    ws = (await create_workspace(client))["id"]
+    app.state.settings = app.state.settings.model_copy(update={"max_deliveries_per_workspace": 1})
+    h = csrf_headers(client)
+
+    def body(ref: str) -> dict[str, str]:
+        return {"reference": ref, "customer_name": "C", "address": "Somewhere, Pasig"}
+
+    first = await client.post(f"/api/v1/workspaces/{ws}/deliveries", json=body("R-1"), headers=h)
+    assert first.status_code == 201, first.text
+    deleted = await client.delete(
+        f"/api/v1/workspaces/{ws}/deliveries/{first.json()['id']}", headers=h
+    )
+    assert deleted.status_code == 204
+
+    second = await client.post(f"/api/v1/workspaces/{ws}/deliveries", json=body("R-2"), headers=h)
+    assert second.status_code == 201, second.text
+    await db_session.execute(
+        text("UPDATE deliveries SET status = 'delivered' WHERE id = :id"),
+        {"id": second.json()["id"]},
+    )
+
+    third = await client.post(f"/api/v1/workspaces/{ws}/deliveries", json=body("R-3"), headers=h)
+    assert third.status_code == 201, third.text
+    fourth = await client.post(f"/api/v1/workspaces/{ws}/deliveries", json=body("R-4"), headers=h)
+    assert fourth.status_code == 409
+
+
+async def test_real_workspace_plan_cap_counts_the_last_30_days(
+    app: FastAPI, client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Plans can't be deleted, so a lifetime cap would lock out a long-running tenant."""
+    from tests.api.test_route_plans import body as plan_body
+    from tests.api.test_route_plans import seed
+
+    s = await seed(client, email="plans30@example.com")
+    app.state.settings = app.state.settings.model_copy(update={"max_plans_per_workspace": 1})
+    url = f"/api/v1/workspaces/{s['ws']}/route-plans"
+
+    first = await client.post(url, json=plan_body(s), headers=csrf_headers(client))
+    assert first.status_code == 201, first.text
+    blocked = await client.post(url, json=plan_body(s), headers=csrf_headers(client))
+    assert blocked.status_code == 409
+    await db_session.execute(
+        text("UPDATE route_plans SET created_at = now() - interval '31 days' WHERE id = :id"),
+        {"id": first.json()["id"]},
+    )
+
+    again = await client.post(url, json=plan_body(s), headers=csrf_headers(client))
+    assert again.status_code == 201, again.text
+
+
+async def test_sandbox_optimization_runs_are_capped(
+    app: FastAPI, client: AsyncClient, template: UUID
+) -> None:
+    """Every run adds routes, stops and geometry; a looping guest must hit a ceiling."""
+    sandbox = (await start(client)).json()["workspace_id"]
+    plan = await _plan(client, sandbox, "Loop", ("VAN2",))
+    app.state.settings = app.state.settings.model_copy(update={"demo_max_optimizations": 1})
+
+    response = await client.post(
+        f"/api/v1/workspaces/{sandbox}/route-plans/{plan}/optimize",
+        headers={**csrf_headers(client), "Idempotency-Key": "loop-1"},
+    )
+
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["code"] == "WORKSPACE_LIMIT_REACHED"
+
+
+async def test_real_workspace_optimizations_per_day_are_capped(
+    app: FastAPI, client: AsyncClient, db_session: AsyncSession
+) -> None:
+    from tests.api.test_route_plans import body as plan_body
+    from tests.api.test_route_plans import seed
+
+    s = await seed(client, email="runs@example.com")
+    app.state.settings = app.state.settings.model_copy(update={"max_optimizations_per_day": 1})
+    url = f"/api/v1/workspaces/{s['ws']}/route-plans"
+    plans = [
+        (await client.post(url, json=plan_body(s), headers=csrf_headers(client))).json()["id"]
+        for _ in range(2)
+    ]
+
+    def optimize(plan: str) -> Any:
+        return client.post(
+            f"{url}/{plan}/optimize",
+            headers={**csrf_headers(client), "Idempotency-Key": f"run-{plan}"},
+        )
+
+    first = await optimize(plans[0])
+    assert first.status_code == 202, first.text
+    # Finish it, so the one-active-job rule isn't what refuses the second.
+    await db_session.execute(text("UPDATE optimization_jobs SET status = 'failed'"))
+    second = await optimize(plans[1])
+    assert second.status_code == 409, second.text
+    assert second.json()["error"]["code"] == "WORKSPACE_LIMIT_REACHED"
+
+
+async def test_demo_switch_is_rate_limited(
+    app: FastAPI, client: AsyncClient, template: UUID
+) -> None:
+    """Each switch writes a refresh-token row; an unbounded loop fills the database."""
+    await start(client)
+    app.state.limiters["demo_switch"] = FixedWindowLimiter(1, 3600)
+
+    one = await client.post("/api/v1/demo/switch", headers=csrf_headers(client))
+    two = await client.post("/api/v1/demo/switch", headers=csrf_headers(client))
+
+    assert one.status_code == 200, one.text
+    assert two.status_code == 429
+
+
+async def test_fleet_report_flags_sample_history_on_sandboxes(
+    client: AsyncClient, other_client: AsyncClient, template: UUID
+) -> None:
+    """Completed routes in the demo come from generated outcomes; the fleet report says so."""
+    sandbox = (await start(client)).json()["workspace_id"]
+    await register(other_client, email="fleet-real@example.com")
+    real = (await create_workspace(other_client))["id"]
+
+    demo_report = (await client.get(f"/api/v1/workspaces/{sandbox}/reports/fleet")).json()
+    real_report = (await other_client.get(f"/api/v1/workspaces/{real}/reports/fleet")).json()
+
+    assert demo_report["totals"]["completed_routes"] > 0
+    assert demo_report["includes_sample"] is True
+    assert real_report["includes_sample"] is False

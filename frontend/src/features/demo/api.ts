@@ -14,6 +14,8 @@ export const demoTimings = {
   giveUpMs: 180_000,
   /** Cap on the wait the server asks for while the demo company is being built. */
   maxPreparingWaitMs: 10_000,
+  /** Stop waiting for the demo company after this long (a build takes a minute or two). */
+  preparingGiveUpMs: 300_000,
 }
 
 export function sleep(ms: number, signal?: AbortSignal): Promise<void> {

@@ -67,10 +67,15 @@ Cloudflare's edge).
 - Daily provider budgets per workspace; demo sandboxes get small shares (10 matrix,
   40 directions, 20 geocodes), so a few sandboxes can't exhaust the global budget.
 - Row caps on create and CSV import: sandboxes 300 deliveries, 40 plans, 20 vehicles,
-  20 drivers, 10 warehouses; real workspaces 5000, 2000, 200, 200, 50. Over the cap the
-  API returns 409 `WORKSPACE_LIMIT_REACHED`.
+  20 drivers, 10 warehouses, counting every row ever written. Real workspaces 5000 open
+  deliveries, 2000 plans in the last 30 days, 200 vehicles, 200 drivers, 50 depots,
+  counting only what is live, so a tenant's history never locks them out. Over the cap
+  the API returns 409 `WORKSPACE_LIMIT_REACHED`.
+- Optimization runs (each adds routes, stops and geometry): 60 per sandbox, cloned runs
+  included, and 200 per day for a real workspace.
 - One queued or running optimization per workspace (409 `JOB_ACTIVE`), and sandboxes
   solve in at most 5 s, so nobody can hold the single worker's queue.
+- Owner ⇄ driver switches in a sandbox: 60 per hour (each one writes a session row).
 - At most 100 live sandboxes (about 21 MB of rows). At the cap the oldest sandbox is
   recycled instead of refusing new visitors; creation is serialized with a Postgres
   advisory lock. Sandboxes expire after 7 days and are purged hourly with their guests.
@@ -81,11 +86,11 @@ injection.
 
 **Browser headers** (`frontend/public/_headers`)
 - Strict CSP: scripts only from the site itself plus one hashed inline script (the theme
-  bootstrap); map tiles, styles and fonts only from `tiles.openfreemap.org`;
-  `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`.
-  Checked in the browser: the overview, planner map and driver map load with no
-  violations. Inline styles are allowed (`'unsafe-inline'` for `style-src`) because
-  MapLibre and the UI kit set them.
+  bootstrap); the only outside host is `tiles.openfreemap.org`, for map data and images
+  (`connect-src`, `img-src`); fonts come from the site or `data:`; `object-src 'none'`,
+  `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`. Checked in the
+  browser: the overview, planner map and driver map load with no violations. Inline styles
+  are allowed (`style-src 'self' 'unsafe-inline'`) because MapLibre and the UI kit set them.
 - `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
   `X-Frame-Options: DENY`, `Permissions-Policy` (camera, microphone, geolocation, payment,
   usb off), `Cross-Origin-Opener-Policy: same-origin`, HSTS.
@@ -123,8 +128,9 @@ A read-only review of the branch found no Critical issues. Fixed:
   Function responses. JSON responses aren't rendered, but `nosniff` and `no-store` belong
   in the proxy or a backend middleware.
 - **Logout CSRF**: a hostile page can sign a user out. Annoying, not harmful.
-- **No per-user write rate limit**: row caps bound the damage; a general unsafe-request
-  limit would bound the rate.
+- **No per-user write rate limit**: row and run caps bound what a workspace can store;
+  tables outside them (status history, activity log, notifications) grow only with
+  actions on capped rows. A general unsafe-request limit would bound the rate.
 - **Hardening notes** (F12): `__Host-` cookie prefix, access tokens valid up to 15 min after
   logout, 30 s refresh-reuse grace, in-memory limiters that reset when the free instance
   sleeps, Docker base image not pinned by digest. All known trade-offs.

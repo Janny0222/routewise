@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { RequireAuth } from '@/features/auth/RequireAuth'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { LastWeek } from '@/features/dashboard/LastWeek'
-import { DeliveriesSection } from '@/features/reports/Sections'
+import { DeliveriesSection, FleetSection } from '@/features/reports/Sections'
 import { MembersTab } from '@/features/settings/MembersTab'
 import { WorkspaceLayout } from '@/features/workspaces/WorkspaceLayout'
 import type { Me } from '@/lib/api/types'
@@ -13,6 +13,7 @@ import { apiUrl, server } from '@/test/msw'
 import { fixtures, renderRoutes } from '@/test/render'
 import { demoTimings } from './api'
 import { DemoStartPage } from './DemoStartPage'
+import { SAMPLE_TOOLTIP } from './SampleBadge'
 
 const ws = { ...fixtures.workspace, demo_expires_at: '2026-12-11T03:00:00Z' }
 const guest = { ...fixtures.user, full_name: 'Demo visitor', email: 'guest-1@demo.routewise.invalid', is_guest: true }
@@ -72,7 +73,7 @@ const fleetReport = {
 
 const saved = { ...demoTimings }
 beforeEach(() => {
-  Object.assign(demoTimings, { pollMs: 5, giveUpMs: 60, maxPreparingWaitMs: 5 })
+  Object.assign(demoTimings, { pollMs: 5, giveUpMs: 60, maxPreparingWaitMs: 5, preparingGiveUpMs: 10_000 })
   useUiStore.setState({ signedOut: false, demoExpired: false })
 })
 afterEach(() => {
@@ -165,6 +166,23 @@ describe('/demo start', () => {
     expect(await screen.findByText('Overview page')).toBeInTheDocument()
   })
 
+  it('stops waiting when the demo company never becomes ready', async () => {
+    Object.assign(demoTimings, { maxPreparingWaitMs: 5, preparingGiveUpMs: 60 })
+    server.use(
+      http.get(apiUrl('/demo/health'), () => HttpResponse.json({ status: 'ok' })),
+      http.post(apiUrl('/demo'), () =>
+        HttpResponse.json(
+          { error: { code: 'DEMO_PREPARING', message: 'Preparing', details: { retry_after_s: 10 } } },
+          { status: 503 },
+        ),
+      ),
+    )
+    renderRoutes(startRoutes, { initialEntries: ['/demo'], me: null })
+
+    expect(await screen.findByText('The demo is temporarily unavailable.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+  })
+
   it('says when the demo is busy, with a retry', async () => {
     server.use(
       http.get(apiUrl('/demo/health'), () => HttpResponse.json({ status: 'ok' })),
@@ -224,7 +242,7 @@ describe('demo banner', () => {
     expect(await screen.findByText('My route page')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(`/w/${ws.id}/my-route`)
     const driverBanner = await screen.findByText(/Viewing as driver/)
-    expect(driverBanner).toHaveTextContent('Viewing as driver · Switch back')
+    expect(driverBanner).toHaveTextContent('Viewing as driver · MetroSwift is a sample company. · Switch back')
 
     await user.click(screen.getByRole('button', { name: 'Switch back' }))
 
@@ -262,6 +280,31 @@ describe('sample labels', () => {
       expect(screen.queryAllByText('Includes sample history')).toHaveLength(sample ? 1 : 0)
       unmount()
     }
+  })
+
+  it.each([true, false])('badges the fleet report only when it includes sample outcomes (%s)', async (sample) => {
+    server.use(
+      http.get(apiUrl(`/workspaces/${ws.id}/reports/fleet`), () =>
+        HttpResponse.json({
+          ...fleetReport,
+          vehicles: [{ ...fleetReport.totals, vehicle_id: 'v1', name: 'Van 1' }],
+          includes_sample: sample,
+        }),
+      ),
+    )
+    renderRoutes([{ path: '/fleet', element: <FleetSection workspaceId={ws.id} range={range} currency="PHP" /> }], {
+      initialEntries: ['/fleet'],
+      me: asGuest(),
+    })
+
+    expect(await screen.findByText('Van 1')).toBeInTheDocument()
+    expect(screen.queryAllByText('Includes sample history')).toHaveLength(sample ? 1 : 0)
+  })
+
+  it("says today's first outcomes are generated too", () => {
+    expect(SAMPLE_TOOLTIP).toBe(
+      "Delivery outcomes in this demo were generated, including today's first stops; routes were optimized by OR-Tools.",
+    )
   })
 })
 

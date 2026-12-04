@@ -211,7 +211,14 @@ async def fleet(db: AsyncSession, workspace_id: UUID, start: date, end: date) ->
         avg_load_pct=weighted / with_capacity if with_capacity else None,
         estimated_cost_centavos=sum(v.estimated_cost_centavos for v in vehicles),
     )
-    return FleetReport(from_=start, to=end, vehicles=vehicles, totals=totals)
+    sample = await db.scalar(
+        select(RouteStop.id)
+        .where(RouteStop.route_id.in_(routes), RouteStop.source == StopSource.SAMPLE)
+        .limit(1)
+    )
+    return FleetReport(
+        from_=start, to=end, vehicles=vehicles, totals=totals, includes_sample=sample is not None
+    )
 
 
 def _utc_bounds(start: date, end: date, timezone: str) -> tuple[datetime, datetime]:

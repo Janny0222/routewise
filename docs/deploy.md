@@ -94,7 +94,10 @@ Defaults (override in Render's **Environment** if needed):
 | `DEMO_SOLVER_TIME_LIMIT_S` | `5` | solver time limit inside sandboxes |
 | `DEMO_ROUTING_MATRIX_DAILY_BUDGET`, `DEMO_ROUTING_DIRECTIONS_DAILY_BUDGET`, `DEMO_GEOCODE_DAILY_BUDGET` | `10`, `40`, `20` | a sandbox's share of the provider budgets |
 | `DEMO_MAX_DELIVERIES` / `_PLANS` / `_VEHICLES` / `_DRIVERS` / `_WAREHOUSES` | 300 / 40 / 20 / 20 / 10 | rows per sandbox |
-| `MAX_DELIVERIES_PER_WORKSPACE` / `MAX_PLANS_…` / `MAX_VEHICLES_…` / `MAX_DRIVERS_…` / `MAX_WAREHOUSES_…` | 5000 / 2000 / 200 / 200 / 50 | rows per real workspace |
+| `DEMO_MAX_OPTIMIZATIONS` | `60` | optimization runs per sandbox (cloned runs included) |
+| `DEMO_SWITCHES_PER_HOUR` | `60` | owner ⇄ driver switches per sandbox |
+| `MAX_DELIVERIES_PER_WORKSPACE` / `MAX_PLANS_…` / `MAX_VEHICLES_…` / `MAX_DRIVERS_…` / `MAX_WAREHOUSES_…` | 5000 / 2000 / 200 / 200 / 50 | per real workspace: open deliveries, plans in the last 30 days, live vehicles, drivers, depots |
+| `MAX_OPTIMIZATIONS_PER_DAY` | `200` | optimization runs per real workspace per day |
 
 Security headers (CSP and friends) ship in `frontend/public/_headers`; see
 [security.md](security.md).
